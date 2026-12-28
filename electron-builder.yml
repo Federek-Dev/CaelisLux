@@ -1,0 +1,65 @@
+# How the desktop app and its setup file are made. tools/setup.ps1 uses this.
+appId: org.caelis.lux
+productName: CaelisLux
+asar: true
+directories:
+  output: artifacts/desktop
+  buildResources: assets
+files:
+  - desktop/**/*.mjs
+  - app/**/*
+  - node/**/*
+  - server/**/*
+  - shared/**/*
+  - package.json
+  - LICENSE
+# The backend is run by the Node below, which can't read from the archive. The window's own code stays sealed in it.
+asarUnpack:
+  - desktop/backend.mjs
+  - app/**/*
+  - node/**/*
+  - server/**/*
+  - shared/**/*
+  - package.json
+extraResources:
+  - from: runtime/node-v24.22.1-win-x64/node.exe
+    to: runtime/node.exe
+  - from: runtime/node-v24.22.1-win-x64/LICENSE
+    to: runtime/LICENSE
+  # For private chats. tools/setup.ps1 gets it and checks its signature.
+  - from: runtime/tor
+    to: tor
+    filter: [tor.exe, "*.dll", LICENSE.txt, version.json]
+  # For push to talk. tools/push-to-talk/build.ps1 makes it from its source.
+  - from: runtime/push-to-talk
+    to: push-to-talk
+    filter: [push-to-talk.exe]
+electronLanguages:
+  - en-US
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: app/public/icon.png
+  requestedExecutionLevel: asInvoker
+nsis:
+  include: assets/installer.nsh
+  artifactName: CaelisLux-${version}-Setup-x64.exe
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: CaelisLux
+  # The account stays when CaelisLux is uninstalled.
+  deleteAppDataOnUninstall: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  grantFileProtocolExtraPrivileges: false
+publish: null

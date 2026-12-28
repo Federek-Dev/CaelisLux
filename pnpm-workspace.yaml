@@ -1,0 +1,5 @@
+# Which install scripts pnpm may run for the build tools. tools\setup.ps1 installs with --ignore-scripts, so it runs none.
+# electron: downloads the Electron program, needed only for "pnpm run desktop" during development.
+allowBuilds:
+  electron: true
+  electron-winstaller: false

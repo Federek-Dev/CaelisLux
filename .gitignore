@@ -1,0 +1,18 @@
+# The maintainer's own notes and shortcuts.
+PLAN.md
+/*.cmd
+# The private key for updates. It belongs outside of this folder.
+update-key.json
+# Set up again automatically.
+runtime/
+node_modules/
+# A server's data: accounts, messages and the server's secret keys.
+server-data/
+*.db
+*.db-wal
+*.db-shm
+*.vault
+*.log
+# Made by tools/setup.ps1.
+artifacts/
+releases/

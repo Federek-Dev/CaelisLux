@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="local-token" content="__LOCAL_TOKEN__" />
+    <title>CaelisLux</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/lux.css" />
+    <link rel="stylesheet" href="/look.css" />
+    <script type="module" src="/main.mjs"></script>
+  </head>
+  <!-- data-panel, data-status and data-local belong to Caelis' stylesheet: "room" and "idle" show the start page,
+       "contacts" and "connected" a server. data-view is for narrow screens: the channels or the chat. -->
+  <body class="__APP_MODE__" data-panel="room" data-status="idle" data-local="on" data-view="channels">
+    <svg class="icon-sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9.5M18.5 7H20M4 17h3.5M12.5 17H20"/><circle fill="currentColor" fill-opacity=".2" cx="16" cy="7" r="2.5"/><circle fill="currentColor" fill-opacity=".2" cx="10" cy="17" r="2.5"/></symbol>
+      <symbol id="i-group" viewBox="0 0 24 24"><circle fill="currentColor" fill-opacity=".2" cx="12" cy="7.5" r="3"/><path d="M6.5 19a5.5 5.5 0 0 1 11 0M5.2 10.6a2.4 2.4 0 1 1 1.6-4.4M18.8 10.6a2.4 2.4 0 1 0-1.6-4.4M1.8 17.5a4 4 0 0 1 3.4-3.9M22.2 17.5a4 4 0 0 0-3.4-3.9"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="m4 11.6 16-7.1-6.6 16-2.7-6.3Z"/><path d="m10.7 14.2 9.3-9.7"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle fill="currentColor" fill-opacity=".2" cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></symbol>
+      <symbol id="i-chip" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/></symbol>
+      <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+      <symbol id="i-hash" viewBox="0 0 24 24"><path d="M10 4 8 20M16 4l-2 16M5 9h15M4 15h15"/></symbol>
+      <symbol id="i-invite" viewBox="0 0 24 24"><circle fill="currentColor" fill-opacity=".2" cx="10" cy="8" r="3.5"/><path d="M4 20a6 6 0 0 1 12 0M18.5 8v6M15.5 11h6"/></symbol>
+      <symbol id="i-inbox" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M4 13.5h4.3l1.4 2.5h4.6l1.4-2.5H20v3.2a2.3 2.3 0 0 1-2.3 2.3H6.3A2.3 2.3 0 0 1 4 16.7Z"/><path d="m4 13.5 2.3-6.8A2.4 2.4 0 0 1 8.6 5h6.8a2.4 2.4 0 0 1 2.3 1.7l2.3 6.8"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle fill="currentColor" fill-opacity=".2" stroke="none" cx="10.8" cy="10.8" r="5.8"/><circle cx="10.8" cy="10.8" r="5.8"/><path d="m15.2 15.2 4.3 4.3"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="m5 19 1-4L16 5l3 3L9 18Z"/><path d="m5 19 1-4L16 5l3 3L9 18Zm9-12 3 3"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.6"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="m6 7 1 13h10l1-13Z"/><path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></symbol>
+      <symbol id="i-server" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3.5" y="4" width="17" height="7" rx="2"/><rect fill="currentColor" fill-opacity=".2" x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.2 7.5h.01M7.2 16.5h.01M11 7.5h5.5M11 16.5h5.5"/></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M12 3.8a8.2 8.2 0 1 0 0 16.4c1.4 0 2-1 1.7-2.1-.5-1.6.5-2.8 2-2.8h1.9a2.6 2.6 0 0 0 2.6-2.8A8.3 8.3 0 0 0 12 3.8Z"/><path stroke-width="2.4" d="M8 12h.01M10.2 8.2h.01M14.8 8.4h.01"/></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3" y="6" width="18" height="12" rx="2.5"/><path d="M6.75 9.5h.01M10.25 9.5h.01M13.75 9.5h.01M17.25 9.5h.01M6.75 14.5h.01M17.25 14.5h.01M10 14.5h4"/></symbol>
+      <symbol id="i-window" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.5h17M7 7.25h.01M9.5 7.25h.01"/></symbol>
+      <symbol id="i-account" viewBox="0 0 24 24"><circle fill="currentColor" fill-opacity=".2" cx="12" cy="8" r="3.8"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></symbol>
+      <symbol id="i-tour" viewBox="0 0 24 24"><circle fill="currentColor" fill-opacity=".2" cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></symbol>
+      <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9.5 6 4 11.5 9.5 17"/><path d="M4.5 11.5H14a6 6 0 0 1 6 6V19"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 4 4 2.5-2.5L20.5 18"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M6.5 3.5h7.5l4.5 4.5v11.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4.5"/></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4l2 2h8A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5Z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M8.5 5.5v13l10-6.5Z"/></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11.6-7.9 7.9a5 5 0 0 1-7.1-7.1l8.2-8.2a3.3 3.3 0 0 1 4.7 4.7l-8.1 8.1a1.6 1.6 0 0 1-2.3-2.3l7.3-7.3"/></symbol>
+      <symbol id="i-person" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="8.8" cy="10.4" r="2.1"/><path d="M5.6 16.4a3.3 3.3 0 0 1 6.4 0M14.5 9.5h3.5M14.5 13h3.5"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="m12 4 2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8Z"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M6.5 15.5V11a5.5 5.5 0 0 1 11 0v4.5L19 18H5Z"/><path d="M10 20.5a2.3 2.3 0 0 0 4 0M12 5.5V4"/></symbol>
+      <symbol id="i-bell-off" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M6.5 15.5V11a5.5 5.5 0 0 1 11 0v4.5L19 18H5Z"/><path d="M10 20.5a2.3 2.3 0 0 0 4 0M12 5.5V4M4.5 4.5l15 15"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1L19 9M19 4.5V9h-4.5"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14.5 6-6 6 6"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M4.5 6A1.5 1.5 0 0 1 6 4.5h5.4a1.5 1.5 0 0 1 1.1.4l6.6 6.6a1.5 1.5 0 0 1 0 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0l-6.6-6.6a1.5 1.5 0 0 1-.4-1.1Z"/><path d="M8.6 8.6h.01"/></symbol>
+      <symbol id="i-slash" viewBox="0 0 24 24"><path d="M15.5 4.5l-7 15"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.5 12.5l4.3 4.3 8.7-9.3"/></symbol>
+      <symbol id="i-warning" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M12 4.5 20.5 19h-17Z"/><path d="M12 10v4M12 16.4h.01"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></symbol>
+      <symbol id="i-mic-off" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5M4.5 4.5l15 15"/></symbol>
+      <symbol id="i-ear" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="4" y="13.5" width="4" height="6.5" rx="1.8"/><rect fill="currentColor" fill-opacity=".2" x="16" y="13.5" width="4" height="6.5" rx="1.8"/><path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/></symbol>
+      <symbol id="i-ear-off" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="4" y="13.5" width="4" height="6.5" rx="1.8"/><rect fill="currentColor" fill-opacity=".2" x="16" y="13.5" width="4" height="6.5" rx="1.8"/><path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2M4.5 4.5l15 15"/></symbol>
+      <symbol id="i-voice" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M4.5 9.5h3L12 5.5v13l-4.5-4h-3Z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.5 7.5 0 0 1 0 10.4"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><g transform="rotate(-135 12 12)"><path fill="currentColor" fill-opacity=".2" d="M12 8.6c-3.6 0-6.8 1-8.4 2.7-.7.7-.7 1.8-.2 2.7l.7 1.2c.4.6 1.1.9 1.8.6l2.2-.8c.6-.2.9-.7.9-1.3v-1.6c2-.5 4-.5 6 0v1.6c0 .6.3 1.1.9 1.3l2.2.8c.7.3 1.4 0 1.8-.6l.7-1.2c.5-.9.5-2-.2-2.7C18.8 9.6 15.6 8.6 12 8.6Z"/></g></symbol>
+      <symbol id="i-hang-up" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M12 8.6c-3.6 0-6.8 1-8.4 2.7-.7.7-.7 1.8-.2 2.7l.7 1.2c.4.6 1.1.9 1.8.6l2.2-.8c.6-.2.9-.7.9-1.3v-1.6c2-.5 4-.5 6 0v1.6c0 .6.3 1.1.9 1.3l2.2.8c.7.3 1.4 0 1.8-.6l.7-1.2c.5-.9.5-2-.2-2.7C18.8 9.6 15.6 8.6 12 8.6Z"/></symbol>
+      <symbol id="i-screen" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3.5" y="5" width="17" height="11.5" rx="2.2"/><path d="M9 20h6M12 13.6V8.4M9.6 10.6 12 8.2l2.4 2.4"/></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24"><path d="M5 19v-3.5"/><path class="signal-2" d="M12 19V10.5"/><path class="signal-3" d="M19 19V5"/></symbol>
+      <symbol id="i-screen-off" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3.5" y="5" width="17" height="11.5" rx="2.2"/><path d="M9 20h6M9.8 8.6l4.4 4.4M14.2 8.6 9.8 13"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4.5 9V6A1.5 1.5 0 0 1 6 4.5h3M15 4.5h3A1.5 1.5 0 0 1 19.5 6v3M19.5 15v3a1.5 1.5 0 0 1-1.5 1.5h-3M9 19.5H6A1.5 1.5 0 0 1 4.5 18v-3"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+      <symbol id="i-kick" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M13 4H7.5A2.5 2.5 0 0 0 5 6.5v11A2.5 2.5 0 0 0 7.5 20H13"/><path d="M10.5 12H20M16.5 8.5 20 12l-3.5 3.5"/></symbol>
+      <symbol id="i-block" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z"/><path d="M10 10.2a2.6 2.6 0 0 0 3.7 3.6M5 4.5l14.5 15"/></symbol>
+      <symbol id="i-ban" viewBox="0 0 24 24"><circle fill="currentColor" fill-opacity=".2" cx="12" cy="12" r="8"/><path d="m6.4 6.4 11.2 11.2"/></symbol>
+    </defs></svg>
+
+    <div class="app">
+      <header class="titlebar">
+        <button id="home-button" class="brand" type="button" aria-label="CaelisLux, home page" title="Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>CaelisLux<span class="brand-period">.</span></span>
+        </button>
+        <span id="local-label" class="local-label" role="status"><span class="tiny-dot" aria-hidden="true"></span><span id="local-text">Starting</span></span>
+        <button id="notices-button" class="icon-button notices-button" type="button" aria-label="Notifications" title="Notifications" aria-controls="notices" hidden><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg></button>
+      </header>
+
+      <nav class="rail" aria-label="Friends and servers">
+        <button id="friends-button" class="server-button friends-button" type="button" title="Friends" hidden><span class="server-face"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></span><span class="server-label">Friends</span></button>
+        <ul id="server-list" class="server-list"></ul>
+        <button id="join-button" class="rail-button rail-join" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Join</span></button>
+      </nav>
+
+      <section id="me-panel" class="me-panel" aria-label="You">
+        <div id="voice-bar" class="voice-bar" role="group" aria-label="Voice channel" hidden></div>
+        <button id="me-bar" class="me-bar" type="button" popovertarget="me-card" title="Your profile and status"><span id="me-avatar" class="contact-avatar"></span><span class="contact-copy"><span id="me-name" class="contact-name"></span><span id="me-status" class="contact-status"></span></span></button>
+        <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      </section>
+      <div id="me-card" class="me-card" popover role="dialog" aria-label="Your profile"></div>
+      <div id="voice-details" class="me-card voice-details" popover role="dialog" aria-label="Details of the connection"></div>
+
+      <main class="stage">
+        <canvas id="sky" class="sky" aria-hidden="true"></canvas>
+
+        <section id="room-view" class="lobby" aria-label="Join a server">
+          <div class="lobby-poster">
+            <h1><span>Make yourself</span> <span class="lit">at home.</span></h1>
+            <p class="intro">Join a server with an invite link, or chat with a friend just between the two of you.</p>
+            <div class="lobby-notes">
+              <div class="privacy-note"><span class="privacy-note-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><p><strong>You reach the right server</strong>Your invite link tells CaelisLux how to recognise it. Everything on the way is encrypted.</p></div>
+              <div class="privacy-note"><span class="privacy-note-icon"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span><p><strong>Servers belong to their hosts</strong>Channels are stored on the server, and the host can read them. Private chats stay on your device and your friend’s.</p></div>
+              <div class="privacy-note"><span class="privacy-note-icon"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg></span><p><strong>Your keys stay on this device</strong>No e-mail address, no password. Every server gets its own keys from you, so hosts can’t compare who you are.</p></div>
+            </div>
+          </div>
+          <div class="lobby-desk">
+            <section id="join-card" class="connect-card" aria-labelledby="join-title">
+              <h2 id="join-title" class="card-title">Join a server</h2>
+              <form id="join-form" novalidate>
+                <label for="join-link">Invite link</label>
+                <textarea id="join-link" class="join-link" rows="3" placeholder="caelislux://join/…" spellcheck="false" autocomplete="off"></textarea>
+                <p class="field-help">You get it from the person who runs the server, or from an admin.</p>
+                <p id="join-error" class="setting-warning form-error" role="alert" hidden></p>
+                <button id="join-submit" class="button button-primary button-large" type="submit"><span id="join-submit-text">Join</span><span class="button-icon"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span></button>
+              </form>
+              <div id="lobby-host" class="lobby-friend" hidden><p id="lobby-host-text">Or start your own. It can run right here, on this PC.</p><button id="lobby-host-button" class="button button-secondary" type="button">Host a server</button></div>
+              <div id="lobby-friend" class="lobby-friend" hidden><p>To chat with a friend, you don’t need a server.</p><button id="lobby-add-friend" class="button button-secondary" type="button">Add a friend</button></div>
+              <p id="lobby-restore" class="lobby-restore" hidden>Do you have a backup? <button id="lobby-restore-button" class="text-button inline-button" type="button">Restore it</button></p>
+            </section>
+            <section id="problem-card" class="connect-card" aria-labelledby="problem-title" hidden>
+              <h2 id="problem-title" class="card-title">Your account didn’t open</h2>
+              <p id="problem-text" class="problem-text"></p>
+              <button id="problem-retry" class="button button-primary button-large" type="button">Try again</button>
+              <div id="problem-with-backup"><p class="field-help">If you have a backup, it brings your account back. The old file is kept.</p><button id="problem-restore" class="button button-secondary" type="button">Restore a backup</button></div>
+              <div id="problem-start-over" hidden>
+                <p class="field-help">You can also start with a new account. The old file is kept next to the new one. Servers will see you as a new person, so you need new invite links.</p>
+                <button id="problem-reset" class="button button-danger" type="button">Start with a new account</button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="home-view" class="home" aria-labelledby="home-title" hidden>
+          <header class="home-head">
+            <h1 id="home-title">Home</h1>
+            <div id="home-filter" class="home-filter" role="radiogroup" aria-label="Which friends to show">
+              <button id="filter-all" class="chip-button active" type="button" role="radio" aria-checked="true">All</button>
+              <button id="filter-online" class="chip-button" type="button" role="radio" aria-checked="false">Online</button>
+            </div>
+          </header>
+          <p id="home-note" class="home-note" role="status" hidden></p>
+          <section id="home-hint" class="home-hint" aria-labelledby="home-hint-title" hidden>
+            <svg class="icon" aria-hidden="true"><use id="home-hint-icon" href="#i-inbox"/></svg>
+            <div class="home-hint-copy"><h2 id="home-hint-title"></h2><p id="home-hint-text"></p></div>
+            <div class="home-hint-buttons"><button id="home-hint-no" class="button button-secondary" type="button">No thanks</button><button id="home-hint-yes" class="button button-primary" type="button"></button></div>
+          </section>
+          <div class="home-cards">
+            <section id="recent-card" class="home-card" aria-labelledby="recent-title">
+              <header><h2 id="recent-title">Recent chats</h2></header>
+              <ul id="recent-list" class="contact-list"></ul>
+              <p id="recent-empty" class="home-empty" hidden></p>
+            </section>
+            <section id="home-friends-card" class="home-card" aria-labelledby="home-friends-title">
+              <header><h2 id="home-friends-title">Friends</h2><button id="home-add" class="icon-button" type="button" aria-label="Add a friend" title="Add a friend"><svg class="icon" aria-hidden="true"><use href="#i-invite"/></svg></button></header>
+              <ul id="home-friends" class="contact-list"></ul>
+              <p id="home-friends-empty" class="home-empty" hidden>None of your friends are online right now.</p>
+            </section>
+            <section id="home-first" class="home-card home-first" hidden>
+              <h2>No friends here yet</h2>
+              <p>Add a friend to write just between the two of you. If you’re on the same server, you can also click them there.</p>
+              <button id="home-add-first" class="button button-primary" type="button">Add a friend</button>
+            </section>
+          </div>
+        </section>
+
+        <section id="channel-column" class="contacts" aria-label="Channels" hidden>
+          <header class="contacts-head channel-head">
+            <h2 id="server-name" class="panel-heading"></h2>
+            <button id="server-menu" class="icon-button velvet-button" type="button" aria-label="Server settings" title="Server settings"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+            <button id="requests-button" class="icon-button velvet-button requests-button" type="button" popovertarget="requests-panel" aria-label="Friend requests" title="Friend requests" hidden><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg></button>
+          </header>
+          <div id="requests-panel" class="requests-panel" popover role="dialog" aria-labelledby="requests-title">
+            <h3 id="requests-title">Friend requests</h3>
+            <ul id="request-list" class="request-list"></ul>
+            <p id="request-empty" class="home-empty">No requests right now. To ask someone, click them on a server and choose “Add friend”.</p>
+          </div>
+          <div class="contacts-scroll"><ul id="channel-list" class="contact-list" aria-label="Channels"></ul></div>
+          <div id="friend-notes" class="friend-notes"><p id="friends-note" class="friends-note" role="status" hidden></p><div id="code-note" class="friends-note" hidden><span id="code-note-text"></span><button id="code-note-show" class="text-button" type="button">Show</button></div></div>
+          <div id="friend-actions" class="contacts-actions"><button id="add-friend" class="button button-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-invite"/></svg>Add a friend</button></div>
+          <div id="channel-actions" class="contacts-actions">
+            <button id="waiting-button" class="waiting-button" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span id="waiting-text"></span></button>
+            <button id="invite-button" class="button button-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-invite"/></svg>Invite people</button>
+          </div>
+          <div id="channel-width" class="column-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the channels" aria-controls="channel-column" aria-valuemin="220" aria-valuemax="480" aria-valuenow="220"></div>
+        </section>
+
+        <section class="conversation-panel" aria-labelledby="channel-name">
+          <header class="conversation-header">
+            <div class="conversation-heading">
+              <button id="back-button" class="icon-button back-button" type="button" aria-label="Back to the channels" title="Channels"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <span id="conversation-face" class="conversation-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-hash"/></svg></span>
+              <div><h2 id="channel-name"></h2><p id="channel-topic"></p></div>
+            </div>
+            <div class="conversation-tools">
+              <button id="call-button" class="icon-button" type="button" aria-label="Call" title="Call" hidden><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></button>
+              <button id="words-button" class="icon-button" type="button" aria-label="Safety words" title="Safety words" hidden><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></button>
+              <button id="friend-button" class="icon-button" type="button" aria-label="Profile" title="Profile" hidden><svg class="icon" aria-hidden="true"><use href="#i-person"/></svg></button>
+              <button id="room-chat" class="icon-button" type="button" aria-label="Chat" title="Chat" aria-controls="conversation-body" aria-expanded="false" hidden><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></button>
+              <button id="edit-channel" class="icon-button" type="button" aria-label="Edit channel" title="Edit channel" hidden><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg></button>
+              <button id="search-button" class="icon-button" type="button" aria-label="Search" title="Search (Ctrl+F)" aria-controls="search-panel" aria-expanded="false" hidden><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
+              <button id="members-button" class="icon-button" type="button" aria-label="Members" title="Members" aria-controls="member-panel"><svg class="icon" aria-hidden="true"><use href="#i-group"/></svg></button>
+            </div>
+          </header>
+          <div class="conversation-notes">
+            <div id="username-note" class="offline-note username-note" hidden><span id="username-text"></span><button id="username-choose" class="text-button" type="button">Choose</button><button id="username-keep" class="text-button" type="button" hidden>Keep it</button></div>
+            <div id="offline-note" class="offline-note" role="status" hidden><span id="offline-text"></span><button id="offline-retry" class="text-button" type="button">Refresh</button></div>
+            <section id="words-note" class="words-note" aria-label="Safety words" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+              <div class="words-copy"><h3>Read these six words to each other</h3><p id="words-text"></p><ol id="words-list" class="words-row"></ol></div>
+              <div class="words-buttons"><button id="words-same" class="button button-primary" type="button">They match</button><button id="words-differ" class="button button-secondary" type="button">They don’t</button></div>
+              <button id="words-away" class="icon-button" type="button" aria-label="Don’t show this again" title="Don’t show this again"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </section>
+          </div>
+          <section id="voice-room" class="voice-room" aria-label="Voice channel" hidden>
+            <div id="voice-stage" class="voice-stage" hidden></div>
+            <h3 id="voice-empty">Nobody is here right now</h3>
+            <ul id="voice-cards" class="voice-cards" aria-label="In this voice channel"></ul>
+            <div id="voice-foot" class="voice-foot"><p id="voice-note" class="voice-note" role="status"></p></div>
+          </section>
+          <div id="conversation-body" class="conversation-body">
+            <div id="empty-state" class="empty-state" hidden><h3 id="empty-title"></h3><p id="empty-text"></p><button id="empty-retry" class="button button-primary" type="button" hidden>Refresh</button><button id="empty-add" class="button button-primary" type="button" hidden>Add a friend</button><button id="empty-remove" class="button button-secondary" type="button" hidden>Remove from my list</button></div>
+            <div id="message-list" class="message-list" role="log" aria-label="Messages" tabindex="0" hidden></div>
+            <div id="typing-indicator" class="typing-indicator" role="status" hidden><span class="typing-bubble" aria-hidden="true"><i></i><i></i><i></i></span><span id="typing-text" class="typing-text"></span></div>
+            <button id="jump-button" class="jump-button" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><span>Newest messages</span></button>
+          </div>
+          <footer class="conversation-footer">
+            <div id="ended-note" class="ended-note" hidden><p id="ended-text"></p><div class="ended-buttons"><button id="ended-second" class="button button-secondary" type="button"></button><button id="ended-first" class="button button-primary" type="button"></button></div></div>
+            <div class="composer-zone">
+              <div id="reply-bar" class="reply-bar" hidden>
+                <svg class="icon" aria-hidden="true"><use id="reply-icon" href="#i-reply"/></svg>
+                <div class="reply-copy"><span id="reply-author" class="reply-author"></span><span id="reply-text" class="reply-text"></span></div>
+                <button id="reply-cancel" class="remove-image" type="button" aria-label="Don’t reply" title="Don’t reply (Esc)"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+              </div>
+              <ul id="attachment-list" class="attachment-list" aria-label="Files to send" hidden></ul>
+              <form id="message-form" class="composer" autocomplete="off">
+                <input id="file-input" type="file" multiple hidden />
+                <button id="attach-button" class="attach-button" type="button" aria-label="Add pictures or files" title="Add pictures or files" disabled><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button>
+                <label class="sr-only" for="message-input">Message</label>
+                <textarea id="message-input" rows="1" spellcheck="true" autocomplete="off"></textarea>
+                <button id="send-button" class="send-button" type="submit" aria-label="Send message" title="Send" disabled><svg class="icon" aria-hidden="true"><use id="send-icon" href="#i-send"/></svg></button>
+              </form>
+              <div class="compose-bottom"><span id="send-hint">Enter to send <span class="muted-separator">·</span> Shift + Enter for a new line</span><span id="edit-hint" hidden>Enter to save <span class="muted-separator">·</span> Esc to cancel</span><span id="character-count"></span></div>
+            </div>
+          </footer>
+        </section>
+
+        <aside id="search-panel" class="search-panel" aria-label="Search">
+          <header class="search-head">
+            <form id="search-form" class="search-field" role="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search-input" type="text" maxlength="100" placeholder="Search messages" aria-label="Search messages" autocomplete="off" spellcheck="false" /></form>
+            <button id="search-close" class="icon-button" type="button" aria-label="Close the search" title="Close (Esc)"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </header>
+          <div id="search-where" class="search-where" role="radiogroup" aria-label="Where to search">
+            <button id="search-here" class="chip-button active" type="button" role="radio" aria-checked="true">This channel</button>
+            <button id="search-all" class="chip-button" type="button" role="radio" aria-checked="false">All channels</button>
+          </div>
+          <div class="search-scroll">
+            <ul id="search-results" class="search-results" aria-label="Found messages"></ul>
+            <p id="search-status" class="search-status" role="status"></p>
+            <button id="search-more" class="button button-secondary search-more" type="button" hidden>Search further back</button>
+          </div>
+        </aside>
+        <aside id="member-panel" class="member-panel" aria-label="Members"><div id="member-list" class="member-list"></div><div id="member-width" class="column-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the member list" aria-controls="member-panel" aria-valuemin="224" aria-valuemax="420" aria-valuenow="224"></div></aside>
+      </main>
+
+      <div id="screen-float" class="screen-float" hidden></div>
+      <div class="toasts">
+        <ul id="notices" class="notices" aria-label="Notifications" aria-live="polite"></ul>
+        <p id="action-status" class="action-status" role="status" aria-live="polite"></p>
+        <p id="action-error" class="action-error" role="alert" hidden></p>
+      </div>
+    </div>
+
+    <dialog id="dialog" class="lux-dialog" aria-labelledby="dialog-title">
+      <section class="settings-card">
+        <header class="settings-header"><h2 id="dialog-title"></h2><button id="dialog-close" class="icon-button" type="button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+        <div id="dialog-body" class="settings-body"></div>
+      </section>
+    </dialog>
+
+    <dialog id="settings-panel" class="lux-dialog" aria-labelledby="settings-title">
+      <section class="settings-card settings-sheet">
+        <header class="settings-header"><h2 id="settings-title">Settings</h2><button id="settings-close" class="icon-button" type="button" aria-label="Close settings" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+        <div class="settings-layout">
+          <div id="settings-nav" class="settings-nav" role="tablist" aria-label="Settings categories">
+          <button id="tab-chat" class="settings-link" type="button" role="tab" aria-controls="settings-chat" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
+          <button id="tab-voice" class="settings-link" type="button" role="tab" aria-controls="settings-voice" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg>Voice</button>
+          <button id="tab-shortcuts" class="settings-link" type="button" role="tab" aria-controls="settings-shortcuts" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg>Shortcuts</button>
+          <button id="tab-look" class="settings-link" type="button" role="tab" aria-controls="settings-look" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg>Look</button>
+          <button id="tab-servers" class="settings-link" type="button" role="tab" aria-controls="settings-servers" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>Servers</button>
+          <button id="tab-friends" class="settings-link" type="button" role="tab" aria-controls="settings-friends" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Private chats</button>
+          <button id="tab-app" class="settings-link" type="button" role="tab" aria-controls="settings-app" aria-selected="false" tabindex="-1" hidden><svg class="icon" aria-hidden="true"><use href="#i-window"/></svg>Window</button>
+          <button id="tab-updates" class="settings-link" type="button" role="tab" aria-controls="settings-updates" aria-selected="false" tabindex="-1" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Updates</button>
+          <button id="tab-account" class="settings-link" type="button" role="tab" aria-controls="settings-account" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-account"/></svg>Account</button>
+          <button id="tab-help" class="settings-link" type="button" role="tab" aria-controls="settings-help" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-tour"/></svg>Help</button>
+          </div>
+          <div class="settings-body">
+            <section id="settings-chat" class="settings-section" role="tabpanel" aria-labelledby="tab-chat">
+              <h3>Chat</h3>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="sounds-toggle">Play sounds</label><p class="setting-summary">For new messages in a chat you’re not looking at, when you join a server or get a new friend, for calls, and for what happens in your voice channel.</p></div><input id="sounds-toggle" class="switch" type="checkbox" role="switch" /></div>
+                <div class="sound-previews" role="group" aria-label="Listen to the sounds"><span>Listen</span><button id="preview-message" class="chip-button" type="button">New message</button><button id="preview-connected" class="chip-button" type="button">Joined a server</button><button id="preview-join" class="chip-button" type="button">Joined a voice channel</button><button id="preview-ringing" class="chip-button" type="button">A friend calls</button></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="typing-toggle">Show when I’m typing</label><p class="setting-summary">Others see that you are typing, never what. When this is off, you don’t see it from others either.</p></div><input id="typing-toggle" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="clean-toggle">Remove hidden data</label><p class="setting-summary">Photos and videos often say where and with which device they were taken. CaelisLux takes this out of JPEG, PNG, GIF, MP4, MOV and WebM files before it sends them.</p></div><input id="clean-toggle" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+              <div class="setting"><div class="setting-copy"><label for="trusted-name">Trusted websites</label><p class="setting-summary">Links to these open right away. For all others, CaelisLux first shows where they lead and asks. You can also trust a website in that question.</p></div>
+                <form id="trusted-form" class="trusted-form" novalidate><input id="trusted-name" type="text" placeholder="tiktok.com" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2000" /><button class="button button-secondary" type="submit">Add</button></form>
+                <p id="trusted-problem" class="setting-warning trusted-problem" role="alert" hidden></p>
+                <ul id="trusted-list" class="manage-list" aria-label="Trusted websites"></ul>
+              </div>
+            </section>
+            <section id="settings-voice" class="settings-section" role="tabpanel" aria-labelledby="tab-voice" hidden>
+              <h3>Voice</h3>
+              <div class="setting"><div class="voice-devices"><div><label for="voice-input">Microphone</label><select id="voice-input"></select><div class="range-line"><input id="voice-input-volume" type="range" min="0" max="200" step="5" aria-label="Volume of your microphone" /><output id="voice-input-value" class="range-value" for="voice-input-volume"></output></div></div><div><label for="voice-output">Speakers</label><select id="voice-output"></select><div class="range-line"><input id="voice-output-volume" type="range" min="0" max="200" step="5" aria-label="Volume of the others" /><output id="voice-output-value" class="range-value" for="voice-output-volume"></output></div></div></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="voice-louder">Turn people up to 400%</label><p class="setting-summary">For people with a quiet microphone. You choose how loud someone is when you right-click them in a voice channel. Without this, 200% is the most.</p></div><input id="voice-louder" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Test your microphone</span><p id="voice-test-text" class="setting-summary" role="status">Say something. As soon as you pause, you hear it the way others do.</p></div><button id="voice-test" class="button button-secondary" type="button">Test</button></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Push to talk</span><p id="voice-hold-text" class="setting-summary"></p></div><button id="voice-hold" class="button button-secondary" type="button">Choose a key</button></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="voice-auto">Automatic sensitivity</label><p id="voice-auto-text" class="setting-summary"></p></div><input id="voice-auto" class="switch" type="checkbox" role="switch" /></div>
+                <div id="voice-meter" class="voice-meter"><span class="voice-level" aria-hidden="true"></span><input id="voice-gate" type="range" min="-80" max="-10" step="1" aria-label="How loud it has to be" hidden /></div>
+                <p id="voice-meter-text" class="voice-meter-text"></p>
+              </div>
+              <div class="setting"><div class="setting-row voice-choice"><div class="setting-copy"><label for="voice-noise">Noise removal</label><p id="voice-noise-text" class="setting-summary"></p></div><select id="voice-noise"><option value="strong">Strong</option><option value="light">Light</option><option value="off">Off</option></select></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="voice-echo">Take out echo</label><p class="setting-summary">So that others don’t hear themselves through your speakers. With headphones, you don’t need it.</p></div><input id="voice-echo" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="voice-boost">Even out my volume</label><p class="setting-summary">Makes you louder when you speak quietly, and quieter when you’re loud.</p></div><input id="voice-boost" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+            </section>
+            <section id="settings-shortcuts" class="settings-section" role="tabpanel" aria-labelledby="tab-shortcuts" hidden>
+              <h3>Shortcuts</h3>
+              <p id="shortcuts-about" class="setting-summary shortcuts-about"></p>
+              <div id="shortcut-list"></div>
+            </section>
+            <section id="settings-look" class="settings-section" role="tabpanel" aria-labelledby="tab-look" hidden>
+              <h3>Look</h3>
+              <div class="setting"><div class="setting-copy"><span class="setting-name">Theme</span><p class="setting-summary">Only you see it. Your friends have their own.</p></div>
+                <div id="theme-list" class="theme-list" role="radiogroup" aria-label="Theme"></div>
+                <div class="theme-buttons"><button id="theme-open" class="button button-secondary" type="button">Open a theme file</button><button id="theme-save" class="button button-secondary" type="button">Save as a file</button><input id="theme-file" type="file" accept=".caelistheme" hidden /></div>
+                <p id="theme-status" class="file-status look-status" role="status"></p>
+              </div>
+              <div class="setting"><div class="setting-copy"><span class="setting-name">Colours</span><p class="setting-summary">Click a colour to change it. All other shades follow.</p></div>
+                <div class="theme-desk">
+                  <div class="theme-colors">
+                    <div id="main-colors"></div>
+                    <details class="setting-more"><summary>More colours</summary><div id="more-colors"></div></details>
+                  </div>
+                  <div class="theme-try" aria-hidden="true">
+                    <div class="theme-try-side"><span>general</span><span>games</span><span>pictures</span></div>
+                    <div class="theme-try-chat"><b><svg class="icon"><use href="#i-hash"/></svg>Friday</b><p class="message-text">Are you coming tonight?</p><div class="outgoing"><p class="message-text">Sure, at eight!</p></div><small>8:02 PM · <span>Show in folder</span></small></div>
+                  </div>
+                </div>
+                <p id="color-note" class="setting-summary" role="status" hidden></p>
+                <div id="own-theme" class="own-theme" hidden><label for="theme-name">Name</label><input id="theme-name" type="text" autocomplete="off" spellcheck="false" /><button id="theme-remove" class="button button-danger" type="button">Remove theme</button></div>
+              </div>
+              <div class="setting"><div class="setting-copy"><span class="setting-name">Fonts</span><p class="setting-summary">You can add your own font from a file. For one from Google Fonts, choose “Get font” and “Download all” there, then pick the ZIP here.</p></div>
+                <div class="font-choices"><div><label for="font-text">Text</label><select id="font-text"></select></div><div><label for="font-headings">Headings</label><select id="font-headings"></select></div></div>
+                <ul id="font-list" class="manage-list"></ul>
+                <div class="theme-buttons"><button id="font-add" class="button button-secondary" type="button">Add a font</button><input id="font-file" type="file" accept=".ttf,.otf,.woff,.woff2,.zip" hidden /></div>
+                <p id="font-status" class="file-status look-status" role="status"></p>
+              </div>
+            </section>
+            <section id="settings-servers" class="settings-section" role="tabpanel" aria-labelledby="tab-servers" hidden>
+              <h3>Servers</h3>
+              <p id="settings-no-servers" class="setting-summary">You haven’t joined a server yet.</p>
+              <ul id="settings-server-list" class="manage-list"></ul>
+              <div id="settings-calls" class="settings-group" hidden><h4>Only for calls</h4><p class="setting-summary">Calls with friends can go through these. They have no channels, so they aren’t in your list on the left.</p><ul id="settings-call-list" class="manage-list"></ul></div>
+              <div class="settings-buttons"><button id="settings-join" class="button button-secondary" type="button">Join a server</button><button id="settings-host" class="button button-secondary" type="button" hidden>Host a server</button></div>
+            </section>
+            <section id="settings-friends" class="settings-section" role="tabpanel" aria-labelledby="tab-friends" hidden>
+              <h3>Private chats</h3>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Only on your two devices</span><p class="setting-summary">Your chats are stored here and on your friend’s device, encrypted for your Windows user. No server keeps them.</p></div></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">When a friend is offline</span><p class="setting-summary">Your messages wait on this device and are sent once both of you have CaelisLux open. If your friend has a mailbox, they go there instead, and arrive as soon as your friend is back.</p></div></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Your mailbox</span><p class="setting-summary">Friends can leave messages for you on a server while you’re offline. They are encrypted, so its host can’t read them, and they’re deleted there once you have them.</p><p id="mailbox-note" class="field-help"></p></div><button id="mailbox-choose" class="button button-secondary" type="button">Choose</button></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="requests-toggle">Requests from servers</label><p class="setting-summary">Members of your servers can ask to be your friend. The chat itself then runs without the server. When this is off, requests are declined.</p></div><input id="requests-toggle" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Blocked people</span><p class="setting-summary">They can’t reach you or ask to be your friend, and you don’t see what they write on servers. Only you know about it.</p><p id="blocked-empty" class="field-help">Nobody is blocked. To block someone, right-click them on a server or in your friends list.</p></div></div>
+                <ul id="blocked-list" class="manage-list"></ul>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Space for pictures and files</span><p id="space-used" class="setting-summary"></p></div></div>
+                <div id="space-choices" class="choice-row space-choices" role="radiogroup" aria-label="Space for pictures and files"></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Connection through Tor</span><p class="setting-summary">Private chats go through the Tor network, so your friend doesn’t see your IP address, and your Internet provider doesn’t see who you’re writing with.</p></div><span id="tor-state" class="version-badge tor-state"></span></div>
+              </div>
+            </section>
+            <section id="settings-app" class="settings-section" role="tabpanel" aria-labelledby="tab-app" hidden>
+              <h3>Window</h3>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="background-toggle">Keep running when I close the window</label><p class="setting-summary">Then you still get messages, and your friends can reach you. You find CaelisLux beside the clock: click its icon to open the window, or right-click it to quit.</p></div><input id="background-toggle" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+              <div id="startup-setting" class="setting" hidden><div class="setting-row"><div class="setting-copy"><label for="startup-toggle">Start with Windows</label><p class="setting-summary">CaelisLux starts beside the clock when you sign in to Windows, without opening its window.</p></div><input id="startup-toggle" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Notifications</span><p class="setting-summary">While the window is closed, Windows shows how many messages are new. It keeps such notifications for a while, so they never say who wrote, or what. You can switch them off in the settings of Windows.</p></div></div>
+              </div>
+            </section>
+            <section id="settings-updates" class="settings-section" role="tabpanel" aria-labelledby="tab-updates" hidden>
+              <h3>Updates</h3>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span id="update-version" class="setting-name"></span><p id="update-status" class="setting-summary" role="status"></p></div><button id="update-look" class="button button-secondary" type="button">Look now</button><button id="update-install" class="button button-primary" type="button" hidden>Update now</button></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="updates-toggle">Look for updates</label><p class="setting-summary">CaelisLux asks GitHub twice a day whether there’s a newer version. Like every website, GitHub sees your IP address then.</p></div><input id="updates-toggle" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="autoUpdate-toggle">Update automatically</label><p class="setting-summary">New versions download by themselves and are installed when you quit CaelisLux. Otherwise, it asks you first.</p></div><input id="autoUpdate-toggle" class="switch" type="checkbox" role="switch" /></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Only the real one</span><p class="setting-summary">Every update is signed. Before CaelisLux installs one, it checks that it really comes from the people who make it.</p></div></div>
+              </div>
+            </section>
+            <section id="settings-account" class="settings-section" role="tabpanel" aria-labelledby="tab-account" hidden>
+              <h3>Account</h3>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Kept on this device</span><p class="setting-summary">Your account is a secret key, encrypted for your Windows user. No server ever gets it, and every server sees a different one from you.</p></div></div>
+              </div>
+              <div id="backup-setting" class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Backup</span><p class="setting-summary">One file with your account, friends, private chats and themes, protected by a password. Without one, everything is gone if this PC or your Windows user is lost.</p><p id="backup-note" class="field-help"></p></div><button id="backup-make" class="button button-secondary" type="button">Make a backup</button></div>
+              </div>
+              <div id="restore-setting" class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Restore a backup</span><p class="setting-summary">Brings everything back that is in a backup, also on another PC.</p></div><button id="backup-restore" class="button button-secondary" type="button">Restore</button></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">One device</span><p class="setting-summary">An account works on one device at a time for now. To move to another PC, make a backup here and restore it there.</p></div></div>
+              </div>
+            </section>
+            <section id="settings-help" class="settings-section" role="tabpanel" aria-labelledby="tab-help" hidden>
+              <h3>Help</h3>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Join a server</span><p class="setting-summary">You need an invite link from someone on that server. Click “Join” on the left and paste it.</p></div></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Chat with one friend</span><p class="setting-summary">Click “Friends” on the left, then “Add a friend”. One of you makes a code, and the other one enters it. If you’re on the same server, you can also click your friend there.</p></div></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Have your own server</span><p class="setting-summary">Click “Join” on the left, then “Host a server”. It runs on this PC, and CaelisLux helps you to let friends in.</p></div></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Change or delete something</span><p class="setting-summary">Right-click a message, a channel or a person to see what you can do with it.</p></div></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">CaelisLux version</span><p class="setting-summary">Slightly different versions can still talk to each other.</p></div><span id="app-version" class="version-badge">…</span></div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog id="place-panel" class="lux-dialog" aria-labelledby="place-title">
+      <section class="settings-card settings-sheet place-sheet">
+        <header class="settings-header"><h2 id="place-title"></h2><button id="place-close" class="icon-button" type="button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+        <div class="settings-layout">
+          <div class="settings-nav">
+            <div id="place-tabs" class="place-tabs" role="tablist" aria-label="What to change">
+              <button id="tab-place-overview" class="settings-link" type="button" role="tab" aria-controls="place-overview" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>Overview</button>
+              <button id="tab-place-permissions" class="settings-link" type="button" role="tab" aria-controls="place-permissions" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Permissions</button>
+            </div>
+            <button id="place-delete" class="settings-link place-delete" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span id="place-delete-text"></span></button>
+          </div>
+          <div class="settings-body">
+            <section id="place-overview" class="settings-section" role="tabpanel" aria-labelledby="tab-place-overview"><h3>Overview</h3></section>
+            <section id="place-permissions" class="settings-section" role="tabpanel" aria-labelledby="tab-place-permissions" hidden><h3>Permissions</h3></section>
+          </div>
+        </div>
+        <footer id="place-footer" class="profile-footer"></footer>
+      </section>
+    </dialog>
+
+    <dialog id="server-panel" class="lux-dialog" aria-labelledby="server-panel-title">
+      <section class="settings-card settings-sheet place-sheet server-sheet">
+        <header class="settings-header"><h2 id="server-panel-title">Server settings</h2><button id="server-panel-close" class="icon-button" type="button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+        <div class="settings-layout">
+          <div class="settings-nav">
+            <div class="server-id"><span id="server-panel-face" class="server-face"><span class="face"></span></span><div class="server-id-copy"><span id="server-panel-name"></span><span id="server-panel-about"></span></div></div>
+            <div id="server-tabs" class="place-tabs" role="tablist" aria-label="What to change">
+              <button id="tab-server-overview" class="settings-link" type="button" role="tab" aria-controls="server-overview" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>Overview</button>
+              <button id="tab-server-people" class="settings-link" type="button" role="tab" aria-controls="server-people" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-group"/></svg>People</button>
+              <button id="tab-server-joining" class="settings-link" type="button" role="tab" aria-controls="server-joining" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-invite"/></svg>New people<span id="server-waiting" class="unread" hidden></span></button>
+              <button id="tab-server-roles" class="settings-link" type="button" role="tab" aria-controls="server-roles" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>Roles</button>
+              <button id="tab-server-bans" class="settings-link" type="button" role="tab" aria-controls="server-bans" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-ban"/></svg>Banned people</button>
+              <button id="tab-server-yours" class="settings-link" type="button" role="tab" aria-controls="server-yours" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-account"/></svg>Your settings</button>
+            </div>
+            <div class="server-ends">
+              <button id="server-leave" class="settings-link place-delete" type="button"><svg class="icon" aria-hidden="true"><use href="#i-kick"/></svg><span id="server-leave-text"></span></button>
+              <button id="server-delete" class="settings-link place-delete" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete server</button>
+            </div>
+          </div>
+          <div id="server-panes" class="settings-body">
+            <section id="server-overview" class="settings-section" role="tabpanel" aria-labelledby="tab-server-overview"><h3>Overview</h3></section>
+            <section id="server-people" class="settings-section" role="tabpanel" aria-labelledby="tab-server-people" hidden><h3>People</h3></section>
+            <section id="server-joining" class="settings-section" role="tabpanel" aria-labelledby="tab-server-joining" hidden><h3>New people</h3></section>
+            <section id="server-roles" class="settings-section" role="tabpanel" aria-labelledby="tab-server-roles" hidden><h3>Roles</h3></section>
+            <section id="server-bans" class="settings-section" role="tabpanel" aria-labelledby="tab-server-bans" hidden><h3>Banned people</h3></section>
+            <section id="server-yours" class="settings-section" role="tabpanel" aria-labelledby="tab-server-yours" hidden><h3>Your settings</h3></section>
+          </div>
+        </div>
+        <footer id="server-footer" class="profile-footer"></footer>
+      </section>
+    </dialog>
+    <dialog id="roles-panel" class="lux-dialog" aria-labelledby="roles-title">
+      <section class="settings-card settings-sheet place-sheet roles-sheet">
+        <header class="settings-header"><button id="roles-back" class="icon-button sheet-back" type="button" aria-label="Back to the server settings" title="Back to the server settings"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button><h2 id="roles-title"></h2><button id="roles-close" class="icon-button" type="button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+        <div class="settings-layout">
+          <div class="settings-nav">
+            <div class="place-side-head"><span>Roles</span><button id="role-add" class="icon-button place-add" type="button" aria-label="New role"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+            <div class="role-scroll"><ul id="role-list" class="role-list" aria-label="Roles"></ul></div>
+            <p id="role-none" class="field-help" hidden>There are no roles yet. You could make one for a team, for close friends, or for people who play the same game.</p>
+          </div>
+          <div class="role-side">
+            <div id="role-top" class="role-top">
+              <span id="role-face" class="role-face"></span>
+              <div class="role-heading"><h3 id="role-name"></h3><p id="role-about" class="setting-summary"></p></div>
+              <button id="role-up" class="icon-button" type="button" aria-label="Move up" title="Move up"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+              <button id="role-down" class="icon-button" type="button" aria-label="Move down" title="Move down"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              <button id="role-delete" class="icon-button role-delete" type="button" aria-label="Delete role" title="Delete role"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+              <div id="role-tabs" class="role-tabs" role="tablist" aria-label="What to change">
+                <button id="tab-role-overview" type="button" role="tab" aria-controls="role-overview" aria-selected="true">Overview</button>
+                <button id="tab-role-permissions" type="button" role="tab" aria-controls="role-permissions" aria-selected="false" tabindex="-1">Permissions</button>
+                <button id="tab-role-people" type="button" role="tab" aria-controls="role-people" aria-selected="false" tabindex="-1">People</button>
+              </div>
+            </div>
+            <div id="role-panes" class="settings-body">
+              <section id="role-overview" role="tabpanel" aria-labelledby="tab-role-overview"></section>
+              <section id="role-permissions" role="tabpanel" aria-labelledby="tab-role-permissions" hidden></section>
+              <section id="role-people" role="tabpanel" aria-labelledby="tab-role-people" hidden></section>
+            </div>
+          </div>
+        </div>
+        <footer id="roles-footer" class="profile-footer"></footer>
+      </section>
+    </dialog>
+
+    <dialog id="profile-panel" class="lux-dialog" aria-labelledby="profile-title">
+      <section class="settings-card profile-sheet">
+        <header class="settings-header"><h2 id="profile-title">Edit profile</h2><button id="profile-close" class="icon-button" type="button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+        <div class="settings-body profile-layout"><div id="profile-preview" class="profile-preview"></div><div id="profile-fields" class="profile-fields"></div></div>
+        <footer id="profile-footer" class="profile-footer"></footer>
+      </section>
+    </dialog>
+
+    <dialog id="person-panel" class="lux-dialog" aria-labelledby="person-title">
+      <section class="settings-card person-sheet">
+        <h2 id="person-title" class="sr-only"></h2>
+        <div id="person-body"></div>
+        <button id="person-close" class="icon-button person-close" type="button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </section>
+    </dialog>
+
+    <dialog id="viewer" class="lux-dialog image-viewer" aria-labelledby="viewer-caption">
+      <section class="viewer-card">
+        <header class="viewer-bar">
+          <p id="viewer-caption" class="viewer-caption"></p>
+          <span id="viewer-status" class="file-status viewer-status" role="status"></span>
+          <span id="viewer-tip" class="viewer-tip"></span>
+          <span id="viewer-count" class="viewer-count"></span>
+          <div class="viewer-actions">
+            <button id="viewer-prev" class="icon-button" type="button" aria-label="Previous picture" title="Previous picture (←)"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
+            <button id="viewer-next" class="icon-button" type="button" aria-label="Next picture" title="Next picture (→)"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+            <button id="viewer-zoom" class="icon-button viewer-zoom" type="button" aria-pressed="false" aria-label="Zoom in" title="Zoom in"></button>
+            <button id="viewer-save" class="icon-button" type="button" aria-label="Save picture" title="Save picture"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></button>
+            <button id="viewer-close" class="icon-button" type="button" aria-label="Close" title="Close (Esc)"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </div>
+        </header>
+        <div id="viewer-stage" class="viewer-stage"><img id="viewer-image" class="viewer-image" alt="" /></div>
+        <div id="viewer-lens" class="viewer-lens" aria-hidden="true" hidden><img id="viewer-lens-image" alt="" /><span id="viewer-lens-power" class="viewer-lens-power"></span></div>
+      </section>
+    </dialog>
+
+    <div id="menu" class="message-menu" role="menu" hidden></div>
+
+    <div id="splash" class="splash" aria-hidden="true">
+      <div class="splash-inner">
+        <div class="splash-stage"><span class="splash-peer"></span><span class="splash-line splash-line-left"></span><span class="splash-mark brand-mark"></span><span class="splash-line splash-line-right"></span><span class="splash-peer splash-peer-right"></span></div>
+        <div class="splash-word">CaelisLux<span class="brand-period">.</span></div>
+        <div class="splash-caption">Make yourself at home.</div>
+      </div>
+    </div>
+  </body>
+</html>
