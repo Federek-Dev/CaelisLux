@@ -1,4 +1,5 @@
 import { $, setText } from './dom.mjs';
+import { copyPicture } from './pictures.mjs';
 
 /**
  * Shows a picture large. The arrow keys go to the others in the channel.
@@ -163,11 +164,18 @@ export function openViewer(pictures, index, onSave) {
   $('viewer-close').focus();
 }
 
+async function copy() {
+  const one = list[place];
+  const told = await copyPicture(one.url).then(() => 'Copied.', () => 'Copying didn’t work. Try again.');
+  if (list[place] === one) setText($('viewer-status'), told);
+}
+
 picture.addEventListener('load', draw);
 addEventListener('resize', () => { if (viewer.open) { draw(); drawGlass(); } });
 $('viewer-prev').addEventListener('click', () => show(place - 1));
 $('viewer-next').addEventListener('click', () => show(place + 1));
 $('viewer-zoom').addEventListener('click', () => toggleZoom());
+$('viewer-copy').addEventListener('click', () => void copy());
 $('viewer-save').addEventListener('click', () => save(list[place], $('viewer-status')));
 $('viewer-close').addEventListener('click', () => viewer.close());
 picture.addEventListener('click', (event) => toggleZoom({ x: event.clientX, y: event.clientY }));
@@ -175,6 +183,10 @@ stage.addEventListener('click', (event) => { if (event.target === stage) viewer.
 const MOVES = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
 const SIZES = { '+': 1.25, '=': 1.25, '-': 0.8, 0: 0 };
 viewer.addEventListener('keydown', (event) => {
+  if (event.ctrlKey && !event.altKey && !event.shiftKey && !event.repeat && event.key.toLowerCase() === 'c' && getSelection().isCollapsed) {
+    event.preventDefault();
+    return void copy();
+  }
   if (event.ctrlKey || event.altKey || event.metaKey) return;
   const [x, y] = MOVES[event.key] ?? [];
   if (event.key in SIZES) setZoom(zoom * SIZES[event.key]);

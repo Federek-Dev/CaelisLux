@@ -2,14 +2,14 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { LIST_NAME, RELEASES, SIGNED_AS, setupName } from '../../app/lib/updates.mjs';
 
 /** A stand-in for the releases on GitHub, with a key of its own. Like there, files are at another address. */
-export function fakeReleases({ app = '1.2.4', server = app, setup = Buffer.from('a new setup file'), hops = 1 } = {}) {
+export function fakeReleases({ app = '1.2.4', server = app, setup = Buffer.from('a new setup file'), hops = 1, news = null } = {}) {
   const pair = generateKeyPairSync('ed25519');
   const key = pair.publicKey.export({ format: 'jwk' }).x;
   const signed = (list, privateKey = pair.privateKey, context = SIGNED_AS) => {
     const text = typeof list === 'string' ? list : JSON.stringify(list);
     return Buffer.from(JSON.stringify({ list: text, signature: sign(null, Buffer.from(context + text), privateKey).toString('base64url') }));
   };
-  const makeList = (more = {}) => ({ app: { version: app, size: setup.length, sha256: createHash('sha256').update(setup).digest('hex'), ...more }, server: { version: server } });
+  const makeList = (more = {}) => ({ app: { version: app, size: setup.length, sha256: createHash('sha256').update(setup).digest('hex'), ...more }, server: { version: server }, ...news && { news } });
   const files = new Map([[`${RELEASES}/latest/download/${LIST_NAME}`, signed(makeList())], [`${RELEASES}/download/v${app}/${setupName(app)}`, setup]]);
   const asked = [];
   const fetchFn = async (url, { redirect, signal }) => {

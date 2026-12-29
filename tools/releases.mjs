@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 export const appTag = (version) => `v${version}`;
 export const serverTag = (version) => `server-v${version}`;
 export const serverFolder = (version) => `server-${version}`;
+/** In releases/: the last list with messages to everyone, and a draft, see news.mjs. */
+export const newsFolder = 'news';
 export const serverSetupName = (version) => `CaelisLux-${version}-Server-Setup.sh`;
 
 /** Whether git knows this tag. Such a version is out, and must never change: updates.json has the hash of its setup file. */

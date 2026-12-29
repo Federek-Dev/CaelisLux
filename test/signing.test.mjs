@@ -29,7 +29,7 @@ test('a key opens only with its password, and what it signs is what the app acce
   const list = await describeRelease(releases, about);
   assert.deepEqual(list, { app: { version: '1.0.1', size: 5, sha256: createHash('sha256').update('setup').digest('hex') }, server: { version: '1.0.0' } });
   const signed = signList(list, openKey(file, 'a long enough password'));
-  assert.deepEqual(readList(signed, [publicKey]), list);
+  assert.deepEqual(readList(signed, [publicKey]), { ...list, news: [] });
   assert.throws(() => readList(signed, [makeKey('another long password').publicKey]), /isn’t genuine/);
 });
 

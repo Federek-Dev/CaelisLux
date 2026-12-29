@@ -122,11 +122,17 @@ export function createSound({ onSpeaking, onLost, onMicrophone, onLevel, onGap }
   /** While you're muted, the microphone gives nothing. */
   function hold() { for (const track of microphone?.stream.getTracks() ?? []) track.enabled = testing || (talk !== null && !talk.muted); }
 
+  /** While you're deafened, you hear nobody. The sound of a screen stays, unless you've chosen otherwise. */
+  function hush() {
+    const voices = Boolean(talk?.deaf) && !testing;
+    return { voices, tone: voices && wishes.deafScreens === true };
+  }
+
   function apply() {
     if (!engine) return;
     hold();
     engine.worker.postMessage({ gain: wishes.inputVolume / 100, gate: wishes.gate, noise: wishes.noise, muted: !talk || talk.muted, hold: wishes.hold, holding, testing, watching });
-    engine.player.port.postMessage({ gain: talk?.deaf && !testing ? 0 : wishes.outputVolume / 100, gains });
+    engine.player.port.postMessage({ gain: wishes.outputVolume / 100, gains, hush: hush() });
   }
   const update = () => inOrder(async () => {
     if (!talk && !testing) return stop();

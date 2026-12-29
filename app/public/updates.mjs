@@ -10,7 +10,7 @@ export const installUpdate = () => ask('update/install');
 /** Gives the newer version, or null. */
 export const lookForUpdate = async () => (await ask('update/look')).version;
 
-export function createUpdatesPage({ app }) {
+export function createUpdatesPage({ app, news }) {
   const [look, install] = [$('update-look'), $('update-install')];
   let words = null; // what the last click led to
   const describe = ({ state, version, looked, done }) => (state === 'loading' ? `Downloading ${version}… ${done} %`
@@ -21,6 +21,9 @@ export function createUpdatesPage({ app }) {
     const now = app.update;
     $('tab-updates').hidden = !now;
     if (!now) return;
+    $('news-setting').hidden = !news.hasNotes();
+    $('news-last-setting').hidden = !news.last();
+    setText($('news-last-title'), news.last()?.title ?? '');
     setText($('update-version'), `CaelisLux ${app.version}`);
     setText($('update-status'), describe(now));
     look.hidden = Boolean(now.version);
@@ -38,5 +41,7 @@ export function createUpdatesPage({ app }) {
   }
   look.addEventListener('click', () => { void run(look, async () => { setText($('update-status'), 'Looking…'); if (!await lookForUpdate()) say('You have the newest version.'); }); });
   install.addEventListener('click', () => { void run(install, installUpdate); });
+  $('news-versions').addEventListener('click', news.showNewest);
+  $('news-last').addEventListener('click', () => { if (news.last()) news.read(news.last()); });
   return { render };
 }

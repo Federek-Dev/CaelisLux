@@ -62,6 +62,32 @@ const LONGEST_GAP = 3; // seconds. After that, it's something else that is said
 const FADE = 0.985;
 const RISE = 1.1; // per piece. After a loud word, a voice is back at its volume within a third of a second
 
+const PIECE = 20; // ms
+/** For the sound of a screen, in pieces: 0.16 s are always kept, and up to a second on a line that needs it. */
+const RESERVE = { least: 8, most: 50, spare: 2 };
+const REMEMBERS = 60_000; // ms in which the latest piece counts, and up to twice as long
+const USUAL = 240; // ms: how late one is on many home lines. Until the line is known better, it goes by this
+const HURRY = 25; // pieces from which one is left out to catch up, 4 percent
+const AGES = 75; // pieces too many. The computer was asleep, for example
+
+/**
+ * How much of a screen's sound has to wait so that it has no gaps. It comes over the same line as the pictures, and a large
+ * picture holds it up. So this goes by how late the latest piece was. feed() gives the number of pieces.
+ */
+export function createReserve() {
+  let [latest, next, since] = [USUAL, 0, null];
+  return {
+    /** Both in ms: how late a piece came, and the time. */
+    feed(late, now) {
+      since ??= now;
+      if (now - since > REMEMBERS) [latest, next, since] = [next, 0, now];
+      next = Math.max(next, late);
+      latest = Math.max(latest, late);
+      return Math.min(RESERVE.most, Math.max(RESERVE.least, Math.ceil(latest / PIECE) + RESERVE.spare));
+    },
+  };
+}
+
 /** The loudest moment, from 0 to 1. */
 export const peakOf = (samples) => samples.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0);
 
@@ -73,6 +99,9 @@ export const peakOf = (samples) => samples.reduce((peak, value) => Math.max(peak
  *
  * Whoever is turned up a lot stays clear when they get loud: then the whole voice gets quieter for that moment. If only the
  * loudest tips were cut off, it would sound distorted. The next piece already waits, so this begins before the loud word.
+ *
+ * With `steady`, it's the sound of a screen: createReserve() says how many pieces wait, and it catches up in small steps,
+ * because music has no pauses. Nobody answers to it, so it may come a bit later than a voice.
  */
 export class Voice {
   gain = 1;
@@ -90,20 +119,30 @@ export class Voice {
   #pushed = 0;
   #from = 1; // how much quieter the first piece is made because it's loud, at its beginning and at its end
   #to = 1;
+  #steady;
+  #hurry = 0; // pieces since the last one that was left out
+
+  constructor({ steady = false } = {}) {
+    this.#steady = steady;
+    if (steady) this.#target = RESERVE.least;
+  }
 
   get talking() { return this.#playing; }
   get target() { return this.#target; }
+  set target(count) { this.#target = count; }
+  /** The mark of the piece that is played, and how many ms of it are over, or null. */
+  get playing() { return this.#playing ? { mark: this.#pieces[0].mark, at: this.#at / RATE * 1000 } : null; }
   get waiting() { return this.#pieces.length; }
 
-  /** `time` is in seconds. With two sides, `loudest` is the peak of both, so that they stay together. */
-  push(samples, time, loudest = null) {
+  /** `time` is in seconds. With two sides, `loudest` is the peak of both, so that they stay together. For `mark`, see `playing`. `late`: by how many ms this piece is. */
+  push(samples, time, loudest = null, { mark = null, late = 0 } = {}) {
     if (!this.#playing && time - this.#pushed > STALE) this.#pieces = [];
     if (this.#empty && time - this.#pushed < LONGEST_GAP) this.gaps++;
     this.#empty = false;
     this.#pushed = time;
     this.#ended = false;
-    this.#pieces.push({ samples, peak: loudest ?? peakOf(samples) });
-    if (!this.patient && this.#pieces.length > this.#target + SPARE) {
+    this.#pieces.push({ samples, peak: loudest ?? peakOf(samples), mark, late });
+    if (!this.patient && this.#pieces.length > this.#target + (this.#steady ? AGES : SPARE)) {
       this.#pieces.splice(0, this.#pieces.length - this.#target);
       this.#at = 0;
       this.#ease();
@@ -141,13 +180,16 @@ export class Voice {
   #next() {
     this.#at = 0;
     this.#pieces.shift();
-    if (++this.#calm > CALM && this.#target > FEWEST) {
+    if (!this.#steady && ++this.#calm > CALM && this.#target > FEWEST) {
       this.#target--;
       this.#calm = 0;
     }
     // More wait than necessary, so everything comes late. A quiet moment is the best one to catch up.
-    const late = !this.patient && this.#pieces.length > this.#target + 1 && this.#pieces[0].peak < 0.01;
-    if (late) this.#pieces.shift();
+    const late = !this.patient && this.#pieces.length > this.#target + 1 && (this.#pieces[0].peak < 0.01 || (this.#steady && ++this.#hurry >= HURRY && this.#pieces.length > this.#target + SPARE));
+    if (late) {
+      this.#pieces.shift();
+      this.#hurry = 0;
+    }
     if (this.#pieces.length) {
       if (this.#ease() || late) this.#jump();
       return true;
@@ -155,16 +197,19 @@ export class Voice {
     this.#playing = false;
     if (!this.#ended) {
       this.#empty = true;
-      this.#target = Math.min(LONGEST, this.#target + 1);
+      if (!this.#steady) this.#target = Math.min(LONGEST, this.#target + 1);
       this.#calm = 0;
     }
     this.#jump();
     return false;
   }
 
+  /** Whether enough waits to begin. What comes late has waited on its way already. */
+  get #ready() { return this.#pieces.length > 0 && (this.#ended || this.#pieces.length + (this.#steady ? this.#pieces[0].late / PIECE : 0) >= this.#target); }
+
   /** Adds this voice to what is played. */
   addTo(output) {
-    if (!this.#playing && this.#pieces.length && (this.#ended || this.#pieces.length >= this.#target)) {
+    if (!this.#playing && this.#ready) {
       this.#playing = true;
       this.#ease();
       this.#jump();

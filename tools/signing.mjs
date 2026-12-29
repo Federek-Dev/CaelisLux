@@ -5,8 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UPDATE_KEYS } from '../app/lib/update-key.mjs';
 import { LIST_NAME, SIGNED_AS, readList, setupName } from '../app/lib/updates.mjs';
+import { WHATS_NEW } from '../app/public/whats-new.mjs';
 import { cleanVersion } from '../shared/version.mjs';
-import { appTag, isOut, serverFolder, serverSetupName } from './releases.mjs';
+import { appTag, isOut, newsFolder, serverFolder, serverSetupName } from './releases.mjs';
 
 /**
  * Signs updates, see "Updates" in SECURITY.md. Only the owner of CaelisLux runs this, and types the password.
@@ -14,8 +15,9 @@ import { appTag, isOut, serverFolder, serverSetupName } from './releases.mjs';
  *   node tools/signing.mjs new      makes the key, once. The private half goes into a file outside of this folder
  *   node tools/signing.mjs sign     writes releases/<version>/updates.json, which names the newest app and the newest server
  *   node tools/signing.mjs check    fails when the app doesn't know any key, because it could never be updated then, and
- *                                   when its version is out already
+ *                                   when its version is out already, or whats-new.mjs has nothing about it
  *
+ * The list also has the messages to everyone, see news.mjs. Signing a new version keeps those that still count.
  * After an update of only the server, sign too, and replace updates.json in the present release of the app.
  *
  * The file with the key is encrypted with the password (scrypt, AES-256-GCM). Whoever has both can sign updates for
@@ -23,7 +25,7 @@ import { appTag, isOut, serverFolder, serverSetupName } from './releases.mjs';
  */
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const KEY_FILE = path.join(homedir(), 'CaelisLux key', 'update-key.json');
+export const KEY_FILE = path.join(homedir(), 'CaelisLux key', 'update-key.json');
 export const LEAST = 12;
 const WHAT = 'CaelisLux update key 1';
 
@@ -74,8 +76,14 @@ export async function describeRelease(releases, { version, serverVersion }) {
   return { app: { version, size: statSync(file).size, sha256: hash.digest('hex') }, server: { version: serverVersion } };
 }
 
+/** The messages to everyone in the last list that news.mjs has sent. */
+export function lastNews(releases, keys = UPDATE_KEYS) {
+  const file = path.join(releases, newsFolder, LIST_NAME);
+  return existsSync(file) ? readList(readFileSync(file), keys).news : [];
+}
+
 /** Asks for a password in the terminal, without showing it. */
-function askPassword(question) {
+export function askPassword(question) {
   const { stdin, stdout } = process;
   if (!stdin.isTTY) throw new SigningError('Run this in a window where you can type the password.');
   stdout.write(question);
@@ -117,7 +125,9 @@ const commands = {
     if (!UPDATE_KEYS.length || !existsSync(KEY_FILE)) throw new SigningError(`The key is missing: ${KEY_FILE}\nIf there has never been one, run “Make the update key.cmd”.`);
     const about = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const releases = path.join(ROOT, 'releases');
-    const list = await describeRelease(releases, about);
+    const news = lastNews(releases);
+    const list = { ...await describeRelease(releases, about), ...news.length ? { news } : {} };
+    if (news.length) console.log(`These messages to everyone stay: ${news.map(({ title }) => `“${title}”`).join(', ')}\n`);
     console.log(`This signs CaelisLux ${list.app.version} (${Math.round(list.app.size / 1024 ** 2)} MB) and names server ${list.server.version}.\nSHA-256: ${list.app.sha256}\n`);
     const signed = signList(list, openKey(readFileSync(KEY_FILE, 'utf8'), await askPassword('Your password: ')));
     readList(signed, UPDATE_KEYS); // exactly what the app will do
@@ -128,6 +138,7 @@ const commands = {
     if (!UPDATE_KEYS.length) throw new SigningError('The app has no key for updates yet, so it could never be updated. Run “Make the update key.cmd” first.');
     const { version } = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     if (isOut(appTag(version))) throw new SigningError(`CaelisLux ${version} is out already, so it can’t change any more. Raise “version” in package.json first.`);
+    if (WHATS_NEW[0]?.version !== version) throw new SigningError(`app/public/whats-new.mjs has nothing about ${version} yet. People read that after the update.`);
   },
 };
 

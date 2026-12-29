@@ -1,0 +1,33 @@
+/* The page for writing a message to everyone, see tools/news.mjs. The window itself looks as in the app. */
+html, body { height:auto; min-height:100%; }
+body { background:var(--ink-0); }
+.writer { display:grid; grid-template-columns:minmax(380px, 480px) minmax(0, 1fr); gap:44px; max-width:1240px; margin:0 auto; padding:36px 32px 60px; }
+.writer h1 { margin:0 0 6px; color:var(--bright); font-size:28px; }
+.writer-sent h2 { margin:0 0 10px; font-size:var(--fs-lg); }
+.writer-side > label { margin-top:18px; }
+.kinds { display:grid; gap:8px; margin:22px 0 0; padding:0; border:0; }
+.kinds legend { margin-bottom:8px; padding:0; font-size:var(--fs-sm); font-weight:600; }
+.kinds label { display:flex; gap:11px; margin:0; padding:11px 13px; border-radius:var(--r-md); background:var(--ink-1); box-shadow:inset 0 0 0 1px var(--seam-2); cursor:pointer; }
+.kinds label:has(:checked) { background:var(--ink-3); box-shadow:inset 0 0 0 1.5px var(--violet); }
+.kinds input { flex:none; width:16px; height:16px; margin:3px 0 0; accent-color:var(--violet-fill); }
+.kinds span { color:var(--muted); font-size:var(--fs-sm); font-weight:400; }
+.kinds b { display:block; color:var(--bright); font-size:var(--fs-md); }
+.writer-tools { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:7px; }
+.writer-tools button { min-width:36px; height:34px; padding:0 10px; border:0; border-radius:9px; background:var(--ink-2); color:var(--text); font-size:var(--fs-sm); font-weight:600; cursor:pointer; }
+.writer-tools button:hover { background:var(--ink-3); color:var(--bright); }
+.writer-side textarea { min-height:240px; font-size:var(--fs-md); line-height:1.55; resize:vertical; }
+.writer-result { margin:18px 0 10px; }
+.writer-result:empty { display:none; }
+.writer-result.bad { color:var(--danger); }
+.writer-result.good { color:var(--live); }
+.writer-side > .button { width:100%; margin-top:18px; }
+.writer-sent { margin-top:34px; padding-top:22px; border-top:1px solid var(--seam-2); }
+.writer-sent ul { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.writer-sent li { display:flex; align-items:center; gap:12px; padding:10px 13px; border-radius:var(--r-md); background:var(--ink-1); }
+.writer-sent li span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.writer-sent .button { flex:none; width:auto; margin:0; }
+.writer-view { position:sticky; top:36px; align-self:start; }
+.writer-hint { margin:0 0 12px; color:var(--dim); font-size:var(--fs-sm); text-align:center; }
+.writer-view .lux-dialog { display:grid; justify-items:center; height:auto; padding:0; overflow:visible; }
+.writer-view .news-card { max-height:min(680px, calc(100vh - 110px)); animation:none; }
+@media (max-width:980px) { .writer { grid-template-columns:minmax(0, 1fr); } .writer-view { position:static; } }

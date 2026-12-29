@@ -1,6 +1,6 @@
-import { CODECS, EXTRA, KEY, NEXT, SCREEN_LIMITS, TONE, packScreen } from './shared/screen.mjs';
+import { CODECS, EXTRA, KEY, NEXT, SCREEN_LIMITS, TONE, createClock, packScreen } from './shared/screen.mjs';
 import { createPace, createStrength, fitSize } from './screen-parts.mjs';
-import { RATE } from './sound-parts.mjs';
+import { FRAME, RATE } from './sound-parts.mjs';
 
 /**
  * Turns what you show into small pieces and sends them to the app's local part. The browser engine does the hard part, with
@@ -24,6 +24,8 @@ const SECOND = 1000;
 const STUCK = 2500; // without a picture, although it has some
 const PATIENCE = 500; // ms between two sizes, while a window is being made larger or smaller
 const QUIET = 25; // pieces of silence, then nothing is sent any more
+const FIRST = 5; // pieces. The engine gives the very first one a time that lies more than 50 ms ahead
+const MANY = 200; // pieces for the encoder. After a busy moment, a lot comes at once
 const MUSIC = { codec: 'opus', sampleRate: RATE, numberOfChannels: 2, bitrate: 128_000, opus: { application: 'audio', signal: 'music', frameDuration: 20_000 } };
 
 const start = performance.now();
@@ -163,25 +165,33 @@ setInterval(() => {
 
 // ---- Sound ----
 
+/** Every piece gets the time when it was heard here. After a busy moment, many are ready at once, and whoever watches has to know that they are late. */
 async function readTones(stream) {
+  const heard = createClock(); // the engine's own time for the sound, compared to ours
+  let begun = 0; // pieces, up to FIRST
   let silent = QUIET;
-  let music = null;
+  let music = null; // { encoder, given, made, times }: samples that went in and came out, and when those that went in were heard
   const makeMusic = () => {
-    music = new AudioEncoder({
+    const mine = music = { given: 0, made: 0, times: [] };
+    mine.encoder = new AudioEncoder({
       output(chunk) {
+        mine.made += FRAME;
+        while (mine.times[1]?.from < mine.made) mine.times.shift(); // the newest part of it counts, because an older one may be from before a pause
         const bytes = new Uint8Array(chunk.byteLength);
         chunk.copyTo(bytes);
-        if (count && bytes.length <= SCREEN_LIMITS.tone) send(packScreen(TONE, Math.round(clock()), bytes));
+        if (count && bytes.length <= SCREEN_LIMITS.tone) send(packScreen(TONE, Math.max(0, Math.round(mine.times[0]?.at ?? clock())), bytes));
       },
-      error() { music = null; },
+      error() { if (music === mine) music = null; },
     });
-    music.configure(MUSIC);
+    mine.encoder.configure(MUSIC);
   };
   const reader = stream.getReader();
   for (;;) {
     const { value: sound, done } = await reader.read();
     if (done) return;
     try {
+      if (begun < FIRST) begun++;
+      else heard.feed(sound.timestamp / 1000, clock());
       const samples = new Float32Array(sound.numberOfFrames);
       let quiet = true;
       for (let channel = 0; quiet && channel < sound.numberOfChannels; channel++) {
@@ -192,7 +202,11 @@ async function readTones(stream) {
       if (silent === QUIET && count) send(packScreen(TONE, Math.round(clock()), new Uint8Array(0)));
       if (silent < QUIET && count) {
         if (!music) makeMusic();
-        if (music.encodeQueueSize < 50) music.encode(sound);
+        if (music.encoder.encodeQueueSize < MANY) {
+          music.times.push({ from: music.given, at: Math.min(clock(), heard.due(sound.timestamp / 1000)) });
+          music.given += sound.numberOfFrames;
+          music.encoder.encode(sound);
+        }
       }
     } catch { music = null; } finally { sound.close(); }
   }

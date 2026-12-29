@@ -79,6 +79,7 @@ export function createVoiceSettings({ settings, save, voice, holdKey, chooseKey 
     $('voice-echo').checked = now.echo;
     $('voice-boost').checked = now.boost;
     $('voice-louder').checked = now.louder;
+    $('voice-deafScreens').checked = now.deafScreens;
     renderMeter();
     if (isShown()) voice.watch(onLevel);
   }
@@ -122,7 +123,7 @@ export function createVoiceSettings({ settings, save, voice, holdKey, chooseKey 
     $(`voice-${name}`).addEventListener('change', ({ target }) => change({ [name]: target.value || null }));
     $(`voice-${name}-volume`).addEventListener('input', ({ target }) => change({ [`${name}Volume`]: Number(target.value) }));
   }
-  $('voice-louder').addEventListener('change', ({ target }) => change({ louder: target.checked }));
+  for (const name of ['louder', 'deafScreens']) $(`voice-${name}`).addEventListener('change', ({ target }) => change({ [name]: target.checked }));
   $('voice-auto').addEventListener('change', ({ target }) => change({ gate: target.checked ? null : USUAL }));
   $('voice-gate').addEventListener('input', ({ target }) => change({ gate: Number(target.value) }));
   $('voice-echo').addEventListener('change', ({ target }) => change({ echo: target.checked }));

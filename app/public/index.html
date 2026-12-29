@@ -72,6 +72,8 @@
       <symbol id="i-screen" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3.5" y="5" width="17" height="11.5" rx="2.2"/><path d="M9 20h6M12 13.6V8.4M9.6 10.6 12 8.2l2.4 2.4"/></symbol>
       <symbol id="i-signal" viewBox="0 0 24 24"><path d="M5 19v-3.5"/><path class="signal-2" d="M12 19V10.5"/><path class="signal-3" d="M19 19V5"/></symbol>
       <symbol id="i-screen-off" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="3.5" y="5" width="17" height="11.5" rx="2.2"/><path d="M9 20h6M9.8 8.6l4.4 4.4M14.2 8.6 9.8 13"/></symbol>
+      <symbol id="i-speaker" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="6.5" y="3.5" width="11" height="17" rx="2.6"/><circle cx="12" cy="14.2" r="3"/><path d="M12 7.6h.01"/></symbol>
+      <symbol id="i-speaker-off" viewBox="0 0 24 24"><rect fill="currentColor" fill-opacity=".2" x="6.5" y="3.5" width="11" height="17" rx="2.6"/><circle cx="12" cy="14.2" r="3"/><path d="M12 7.6h.01M4.5 4.5l15 15"/></symbol>
       <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4.5 9V6A1.5 1.5 0 0 1 6 4.5h3M15 4.5h3A1.5 1.5 0 0 1 19.5 6v3M19.5 15v3a1.5 1.5 0 0 1-1.5 1.5h-3M9 19.5H6A1.5 1.5 0 0 1 4.5 18v-3"/></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M3 12s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.6"/></symbol>
       <symbol id="i-kick" viewBox="0 0 24 24"><path fill="currentColor" fill-opacity=".2" d="M13 4H7.5A2.5 2.5 0 0 0 5 6.5v11A2.5 2.5 0 0 0 7.5 20H13"/><path d="M10.5 12H20M16.5 8.5 20 12l-3.5 3.5"/></symbol>
@@ -326,6 +328,8 @@
               <h3>Voice</h3>
               <div class="setting"><div class="voice-devices"><div><label for="voice-input">Microphone</label><select id="voice-input"></select><div class="range-line"><input id="voice-input-volume" type="range" min="0" max="200" step="5" aria-label="Volume of your microphone" /><output id="voice-input-value" class="range-value" for="voice-input-volume"></output></div></div><div><label for="voice-output">Speakers</label><select id="voice-output"></select><div class="range-line"><input id="voice-output-volume" type="range" min="0" max="200" step="5" aria-label="Volume of the others" /><output id="voice-output-value" class="range-value" for="voice-output-volume"></output></div></div></div>
               </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="voice-deafScreens">Deafen shared screens too</label><p class="setting-summary">While you’re deafened, you don’t hear anyone, but still the sound of the screen you watch. With this, that’s silent as well.</p></div><input id="voice-deafScreens" class="switch" type="checkbox" role="switch" /></div>
+              </div>
               <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="voice-louder">Turn people up to 400%</label><p class="setting-summary">For people with a quiet microphone. You choose how loud someone is when you right-click them in a voice channel. Without this, 200% is the most.</p></div><input id="voice-louder" class="switch" type="checkbox" role="switch" /></div>
               </div>
               <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Test your microphone</span><p id="voice-test-text" class="setting-summary" role="status">Say something. As soon as you pause, you hear it the way others do.</p></div><button id="voice-test" class="button button-secondary" type="button">Test</button></div>
@@ -415,11 +419,15 @@
               <h3>Updates</h3>
               <div class="setting"><div class="setting-row"><div class="setting-copy"><span id="update-version" class="setting-name"></span><p id="update-status" class="setting-summary" role="status"></p></div><button id="update-look" class="button button-secondary" type="button">Look now</button><button id="update-install" class="button button-primary" type="button" hidden>Update now</button></div>
               </div>
-              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="updates-toggle">Look for updates</label><p class="setting-summary">CaelisLux asks GitHub twice a day whether there’s a newer version. Like every website, GitHub sees your IP address then.</p></div><input id="updates-toggle" class="switch" type="checkbox" role="switch" /></div>
+              <div id="news-setting" class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">What’s new</span><p class="setting-summary">What came with this version. It’s also shown once after each update.</p></div><button id="news-versions" class="button button-secondary" type="button">Show</button></div>
+              </div>
+              <div id="news-last-setting" class="setting" hidden><div class="setting-row"><div class="setting-copy"><span class="setting-name">Last message from us</span><p id="news-last-title" class="setting-summary"></p></div><button id="news-last" class="button button-secondary" type="button">Read</button></div>
+              </div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="updates-toggle">Look for updates</label><p class="setting-summary">CaelisLux asks GitHub every three hours for newer versions and for messages from the people who make it. Like every website, GitHub sees your IP address then.</p></div><input id="updates-toggle" class="switch" type="checkbox" role="switch" /></div>
               </div>
               <div class="setting"><div class="setting-row"><div class="setting-copy"><label for="autoUpdate-toggle">Update automatically</label><p class="setting-summary">New versions download by themselves and are installed when you quit CaelisLux. Otherwise, it asks you first.</p></div><input id="autoUpdate-toggle" class="switch" type="checkbox" role="switch" /></div>
               </div>
-              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Only the real one</span><p class="setting-summary">Every update is signed. Before CaelisLux installs one, it checks that it really comes from the people who make it.</p></div></div>
+              <div class="setting"><div class="setting-row"><div class="setting-copy"><span class="setting-name">Only the real one</span><p class="setting-summary">Every update and every message is signed. CaelisLux checks that they really come from the people who make it, and ignores everything else.</p></div></div>
               </div>
             </section>
             <section id="settings-account" class="settings-section" role="tabpanel" aria-labelledby="tab-account" hidden>
@@ -551,6 +559,8 @@
       </section>
     </dialog>
 
+    <dialog id="news-panel" class="lux-dialog"></dialog>
+
     <dialog id="viewer" class="lux-dialog image-viewer" aria-labelledby="viewer-caption">
       <section class="viewer-card">
         <header class="viewer-bar">
@@ -562,6 +572,7 @@
             <button id="viewer-prev" class="icon-button" type="button" aria-label="Previous picture" title="Previous picture (←)"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
             <button id="viewer-next" class="icon-button" type="button" aria-label="Next picture" title="Next picture (→)"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
             <button id="viewer-zoom" class="icon-button viewer-zoom" type="button" aria-pressed="false" aria-label="Zoom in" title="Zoom in"></button>
+            <button id="viewer-copy" class="icon-button" type="button" aria-label="Copy picture" title="Copy picture (Ctrl + C)"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
             <button id="viewer-save" class="icon-button" type="button" aria-label="Save picture" title="Save picture"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></button>
             <button id="viewer-close" class="icon-button" type="button" aria-label="Close" title="Close (Esc)"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
           </div>

@@ -7,7 +7,7 @@ import { ACTIONS, TALK, forHelper, heldBy, isSame, partsOf, pressed, problemWith
 const WHAT = {
   [TALK]: ['Push to talk', 'The others only hear you while you hold this key. Without one, your microphone opens when you speak.'],
   mute: ['Mute or unmute', 'You hear a short sound, so you know without looking.'],
-  deafen: ['Deafen or undeafen', 'While you’re deafened, you don’t hear the others, and you’re muted too.'],
+  deafen: ['Deafen or undeafen', 'While you’re deafened, you don’t hear the others, and you’re muted too. The sound of a shared screen stays on, unless you change that under “Voice”.'],
   share: ['Share or stop sharing your screen', 'Opens the window where you choose what to share. If you’re sharing already, it stops at once.'],
   leave: ['Leave the voice channel', 'Hangs up in a private call, too. You hear the same sound as always.'],
   open: ['Open CaelisLux', 'Works all the time, also without a voice channel. If CaelisLux is in front, it goes back to the taskbar.'],

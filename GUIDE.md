@@ -20,6 +20,7 @@ Everything that CaelisLux can do, in detail. To install it, see the [front page]
 - **Search:** the magnifier above the chat, or Ctrl+F. It looks through one channel or all of them, and through one private chat or all of them, also for the names of files. Capitals and accents don't matter, and if you type several words, a message has to have all of them. A click on a result shows it in its place, however far back it is. For private chats, everything happens on your device.
 - **Pictures and files:** use the paper clip, paste them, or drop them on the chat. Up to 10 per message and 50 MB each. "Save" puts a file into `Downloads\CaelisLux`.
 - **Looking at a picture:** click it to see it large. Hold Shift and scroll to zoom in where the pointer is, up to 8 times, also with small pictures. Hold the left mouse button for a magnifying glass: scroll down to make the glass larger and up to make it smaller. With Shift, scrolling up makes it stronger. On a touchpad, you can also pinch. The keys +, - and 0 zoom too, and the arrow keys move a zoomed picture or go to the next one.
+- **Copying a picture:** right-click it and choose "Copy picture", or press Ctrl+C while you see it large. Then you can paste it into another chat or program. A GIF is copied as a still picture.
 - **Links:** a click on a web address in a message doesn't open it at once. CaelisLux first shows where it really leads and asks. Then it opens in your browser.
   - **Trusted websites:** switch on "Trust tiktok.com" in that question, and links to this site open right away from then on. The list is in the settings under "Chat", where you can also add and remove websites.
   - A link that only looks like a trusted one still asks. So do other addresses of the same company: for TikTok, short links from `vm.tiktok.com` count as a site of their own.
@@ -92,7 +93,7 @@ When you create a channel, choose "Voice" as its type. A click on it joins, and 
 
 The page of a voice channel has a card for everyone who is in it, in the colours and the design of their profile. The card of whoever speaks lights up. A click on a card opens the profile, and a right click shows what you can do.
 
-While you're in, there's a bar above your profile. It mutes you, deafens you (you don't hear the others and are muted too), shares your screen, and leaves the channel. You can look around in the meantime, also on other servers or at home, and a click on the channel's name in the bar leads back. When you close the window and CaelisLux keeps running, the talk goes on: right-click the icon beside the clock to leave.
+While you're in, there's a bar above your profile. It mutes you, deafens you (you don't hear the others and are muted too, but a screen you watch keeps its sound), shares your screen, and leaves the channel. You can look around in the meantime, also on other servers or at home, and a click on the channel's name in the bar leads back. When you close the window and CaelisLux keeps running, the talk goes on: right-click the icon beside the clock to leave.
 
 - Each voice channel has a chat, too. The speech bubble at the top opens it beside the cards, and a number on it says how many messages are new. To read there without joining, right-click the channel and choose "Open the chat only".
 - **Sounds** tell you what happens without looking: someone joins (up), you leave (down), someone else leaves (also down, but higher, softer and further away), you mute or deafen yourself, and someone starts or stops sharing a screen. They come from the speakers that you've chosen under "Voice". With "Do not disturb", you only hear what you do yourself. "Play sounds" in the settings under "Chat" switches all of them off.
@@ -116,8 +117,8 @@ While you're in, there's a bar above your profile. It mutes you, deafens you (yo
 
 Click the screen in the bar above your profile, or "Share your screen" on the page of the channel. Choose a window or your whole screen, 720p or 1080p, and 15, 30 or 60 FPS: 60 for games, 30 for most things, and 15 for text, which needs the least of your upload. The others see a card with "Watch". You see how many are watching, and who: point at the card of your screen. A click on it shows your own screen large, as you see those of others. Nothing goes over the Internet for that.
 
-- While you watch, the picture has a slider for its volume and a button for full screen (or double-click it). If you look at another channel, the picture comes along in the corner.
-- **The sound of your PC** is off at first. With it, the others hear everything that you hear, except for CaelisLux itself.
+- While you watch, the picture has a slider for its volume and a button for full screen (or double-click it). In the middle, at 100%, it's as loud as for the other person, and it goes up to 200%. CaelisLux remembers it for each person, apart from the volume of their voice. If deafening yourself should silence it too, switch on "Deafen shared screens too" in the settings, under "Voice". If you look at another channel, the picture comes along in the corner. Drag it wherever it's not in your way. CaelisLux remembers the place.
+- **The sound of your PC** is off at first. With it, the others hear everything that you hear, except for CaelisLux itself. Switch it on or off at any time while you share: click the speaker in the bar above your profile, or on your own large screen. It's green while the others can hear your PC, and CaelisLux remembers your choice for the next time.
 - It adapts to your Internet line: the picture gets smaller or coarser before your voice suffers. While nobody watches, nothing is sent.
 - Up to 4 people can share at the same time in one channel. "Share their screen" is a permission like the others, and whoever may "Mute and disconnect" can stop a screen, too.
 - It's live only, and nobody's app records it.
@@ -186,7 +187,9 @@ When there's a newer CaelisLux, a card in the top right corner tells you. **Upda
 The settings have a page for it, **Updates**:
 
 - **Look now** asks at once whether there's a newer version.
-- **Look for updates:** CaelisLux asks GitHub twice a day. Without it, you only hear of new versions when you click **Look now**.
+- **What's new** shows what came with your version. You also see it once after each update.
+- **Last message from us:** now and then, the people who make CaelisLux may send everyone a message. A card in the top right corner tells you, and an important one opens by itself.
+- **Look for updates:** CaelisLux asks GitHub every three hours for new versions and messages. Without it, you only hear of them when you click **Look now**.
 - **Update automatically:** new versions download by themselves and are installed when you quit CaelisLux. If you don't want to wait, click **Restart now** on the card.
 
 If you own a server on Linux, the app also tells you when there's a newer version for it. A server on your own PC comes with the app.

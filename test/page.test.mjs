@@ -171,6 +171,33 @@ pageTest('messages: reply, copy, delete, files, and links that ask first', async
   await tom.next('deleted');
 });
 
+pageTest('a card never shows the pictures of the person before', async (t) => {
+  const { page } = await atHome(t);
+  const [first, second] = ['#d06020', '#2040c0'].map((color) => `data:image/png;base64,${makePng(900, 300, color, color).toString('base64')}`);
+  const seen = await page.run(async (one, other) => {
+    const { createCard } = await import('/people.mjs');
+    const card = createCard();
+    document.body.append(card.node);
+    const paint = (id, name, address) => card.paint({ id, name, username: name.toLowerCase(), color: null, avatarUrl: address, bannerUrl: address, status: '', bio: '' });
+    const pictures = () => [...card.node.querySelectorAll('img')].map((node) => [node.src.length, node.naturalWidth]);
+    paint(1, 'Mira', one);
+    await Promise.all([...card.node.querySelectorAll('img')].map((node) => node.decode()));
+    const before = pictures();
+    const [kept] = card.node.querySelectorAll('img');
+    paint(1, 'Mira', one);
+    const isSame = kept === card.node.querySelector('img');
+    paint(2, 'Tom', other);
+    const after = pictures(); // his are still on their way
+    await Promise.all([...card.node.querySelectorAll('img')].map((node) => node.decode()));
+    const loaded = pictures();
+    paint(3, 'Ina', null);
+    const none = pictures();
+    card.node.remove();
+    return { before, isSame, after, loaded, none };
+  }, first, second);
+  assert.deepEqual(seen, { before: [[first.length, 900], [first.length, 900]], isSame: true, after: [[second.length, 0], [second.length, 0]], loaded: [[second.length, 900], [second.length, 900]], none: [] });
+});
+
 pageTest('a picture seen large: zooming around the pointer, and a magnifying glass while the button is held', async (t) => {
   const { page } = await atHome(t);
   await page.see('Write the first message!');
@@ -198,6 +225,13 @@ pageTest('a picture seen large: zooming around the pointer, and a magnifying gla
   const partAt = ({ left, top, width, height }, x, y) => [(x - left) / width, (y - top) / height];
   const isNear = (a, b, by = 0.006) => assert.ok(a.every((value, i) => Math.abs(value - b[i]) < by), `${a} isn’t ${b}`);
 
+  // The menu copies one picture, the one that was clicked. Without a click on one of them, it only saves them all.
+  await page.run(() => { document.querySelectorAll('.image-open')[1].id = 'second-picture'; });
+  await page.click('#second-picture', { right: true });
+  await page.click('Copy picture');
+  assert.deepEqual(await page.until(async () => { if (!window.copied) return null; const { width, height } = await createImageBitmap(window.copied); return [window.copied.type, width, height]; }, 'the copy'), ['image/png', 2400, 1600]);
+  await page.run(() => { window.copied = null; });
+
   // A small one, which "actual size" did nothing for.
   await page.run(() => document.querySelectorAll('.image-open')[0].click());
   let now = await when(({ ready }) => ready, 'the picture');
@@ -220,6 +254,12 @@ pageTest('a picture seen large: zooming around the pointer, and a magnifying gla
   await when(({ picture }) => picture.width === 300, 'the size that fits');
   assert.deepEqual(await page.flaws(), []);
 
+  // Copying it, with the button and with the keys. Other programs take only PNG.
+  const copied = async () => { await page.until(() => window.copied, 'the copy'); return page.run(async () => { const { copied: png } = window; window.copied = null; const { width, height } = await createImageBitmap(png); return [png.type, width, height]; }); };
+  await page.click('Copy picture');
+  assert.deepEqual(await copied(), ['image/png', 300, 200]);
+  await page.see('Copied.');
+
   // A large one. What is under the pointer stays there.
   await page.key('ArrowRight');
   now = await when(({ name, ready }) => ready && name === 'large.png', 'the other picture');
@@ -228,6 +268,9 @@ pageTest('a picture seen large: zooming around the pointer, and a magnifying gla
   for (let i = 0; i < 5; i++) await wheel(x, y, -200, true);
   now = await when(({ picture }) => picture.width > 3000, 'a larger picture');
   isNear(partAt(now.picture, x, y), [0.7, 0.3]);
+
+  await page.key('c', { ctrl: true });
+  assert.deepEqual(await copied(), ['image/png', 2400, 1600]);
 
   // The magnifying glass, on top of that.
   await press(x, y);
@@ -2670,10 +2713,11 @@ pageTest('the bar for voice: a long name is cut off, and all buttons stay inside
     const place = await page.run((inApp, column) => {
       document.body.classList.toggle('desktop-app', inApp);
       if (column) document.documentElement.style.setProperty('--channels-wish', `${column}px`);
-      const [panel, name] = ['#me-panel', '.voice-where'].map((what) => document.querySelector(what).getBoundingClientRect());
+      const [panel, name, bar, rail] = ['#me-panel', '.voice-where', '#voice-bar', '.rail'].map((what) => document.querySelector(what).getBoundingClientRect());
       const buttons = [...document.querySelectorAll('.voice-tools button')].filter((node) => node.checkVisibility()).map((node) => node.getBoundingClientRect());
-      return { edge: panel.right, name: name.width, count: buttons.length, last: Math.max(...buttons.map(({ right }) => right)), settings: document.querySelector('#settings-button').getBoundingClientRect().right };
+      return { edge: panel.right, name: name.width, count: buttons.length, last: Math.max(...buttons.map(({ right }) => right)), top: bar.top, servers: rail.bottom - parseFloat(getComputedStyle(document.querySelector('.rail')).paddingBottom), settings: document.querySelector('#settings-button').getBoundingClientRect().right };
     }, app, wish);
+    if (width === 780 && place.servers > place.top) wrong.push(`the servers end at ${place.servers}, and the bar begins at ${place.top}`);
     if (place.count !== 4) wrong.push(`${width}/${wish}: ${place.count} buttons`);
     if (place.last > place.edge - 8) wrong.push(`${width}/${wish}: the buttons end at ${place.last}, and the bar at ${place.edge}`);
     if (width > 780 && Math.abs(place.last - place.settings) > 1.5) wrong.push(`${width}/${wish}: the buttons end at ${place.last}, and the one for the settings at ${place.settings}`);
@@ -3037,6 +3081,7 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
     const real = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getDisplayMedia = async (wish) => {
       window.wished = wish.video;
+      window.asked = (window.asked ?? 0) + 1;
       const stream = await real(wish);
       if (!wish.audio) return stream;
       const context = new AudioContext({ sampleRate: 44_100 });
@@ -3125,21 +3170,111 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
     if (!window.ears) {
       const sides = new ChannelSplitterNode(player.context, { numberOfOutputs: 2 });
       player.connect(sides);
-      window.ears = [0, 1].map((side) => { const ear = new AnalyserNode(player.context, { fftSize: 8192 }); sides.connect(ear, side); return ear; });
+      window.ears = [0, 1].map((side) => { const ear = new AnalyserNode(player.context, { fftSize: 8192, smoothingTimeConstant: 0 }); sides.connect(ear, side); return ear; });
     }
-    return window.ears.map((ear) => { const levels = new Float32Array(ear.frequencyBinCount); ear.getFloatFrequencyData(levels); return Math.round(levels[Math.round(440 / (player.context.sampleRate / 8192))]); });
+    return window.ears.map((ear) => { const levels = new Float32Array(ear.frequencyBinCount); ear.getFloatFrequencyData(levels); return Math.max(-200, Math.round(levels[Math.round(440 / (player.context.sampleRate / 8192))])); });
   });
-  await until(async () => { const [left, right] = await loud(); return left > -25 && right < left - 30; }, 'the sound on the left');
+  await until(async () => { const [left, right] = await loud(); return left > -30 && right < left - 30; }, 'the sound on the left'); // it's at -24
+  // Its volume begins in the middle, and goes up to twice as loud.
+  const slider = () => other.run(() => { const range = document.querySelector('.stage-volume input'); return [range.value, range.max, getComputedStyle(range).getPropertyValue('--part'), document.querySelector('.stage-volume output').textContent]; });
+  const turn = (volume) => other.run((value) => { const range = document.querySelector('.stage-volume input'); range.value = value; range.dispatchEvent(new Event('input')); }, volume);
+  assert.deepEqual(await slider(), ['100', '200', '0.5', '100%']);
+  // On a busy PC, a single measurement can be too low. So it's the loudest of some.
+  let usual = -200;
+  for (let i = 0; i < 12; i++) {
+    usual = Math.max(usual, (await loud())[0]);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+  }
+  await turn(200);
+  assert.deepEqual(await slider(), ['200', '200', '1', '200%']);
+  await until(async () => { const [left] = await loud(); return left > usual + 4 && left < usual + 8; }, 'twice as loud'); // 6 decibels
+  await other.run(() => { document.querySelector('.screen-stage').dispatchEvent(new Event('pointermove')); }); // the buttons hide when the mouse rests
   await other.click('.stage-volume input');
-  await other.run(() => { const range = document.querySelector('.stage-volume input'); range.value = 0; range.dispatchEvent(new Event('input')); });
+  assert.equal((await slider())[0], '100'); // a click into the middle
+  await turn(0);
   await until(async () => (await loud())[0] < -60, 'silence');
+  await turn(90);
+  await until(async () => { const [left] = await loud(); return left > usual - 3 && left < usual + 1; }, 'the sound again');
+  // Whoever is deafened still hears the screen, unless they've chosen otherwise.
+  await other.click('.voice-tools [aria-label="Deafen"]');
+  await other.until(() => document.querySelector('.voice-tools [aria-label="Undeafen"]'), 'being deafened');
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await until(async () => (await loud())[0] > usual - 3, 'the sound of the screen while deafened');
+  const chooseDeaf = async () => { await other.click('Settings'); await other.click('#tab-voice'); await other.click('#voice-deafScreens'); await other.key('Escape'); };
+  await chooseDeaf();
+  await until(async () => (await loud())[0] < -60, 'silence as chosen');
+  await chooseDeaf();
+  await until(async () => (await loud())[0] > usual - 3, 'the sound while deafened');
+  await other.click('.voice-tools [aria-label="Undeafen"]');
   assert.deepEqual(await other.flaws(), []);
+
+  // The sound of the PC can be switched while the screen stays, in the bar and on your own large screen.
+  const music = (place) => page.run((where) => { const node = document.querySelector(where); return node.checkVisibility() && [node.title, node.classList.contains('sending')]; }, place);
+  const isSaved = async () => (await page.run(() => import('/api.mjs').then((api) => api.ask('voice/settings', {})))).voice.screen.sound;
+  const [sends, silent] = [['Stop sending the sound of your PC', true], ['Also send the sound of your PC', false]];
+  assert.deepEqual([await music('.voice-music'), await isSaved()], [sends, true]);
+  assert.equal(await other.run(() => document.querySelector('.voice-music').checkVisibility()), false); // only whoever shares has it
+  await page.click('.voice-music');
+  assert.deepEqual(await music('.voice-music'), silent);
+  await until(async () => (await loud())[0] < -60, 'silence for the others');
+  assert.equal(await corners(other), 'red green blue yellow');
+  assert.equal(await isSaved(), false);
+  assert.deepEqual(await page.flaws(), []);
+  await page.click('Show your screen large');
+  await page.until(() => document.querySelector('.stage-bar [title="Also send the sound of your PC"]'), 'the same button on your own screen');
+  await page.click('.stage-bar [title="Also send the sound of your PC"]');
+  await until(async () => (await loud())[0] > usual - 3, 'the sound of the PC again');
+  assert.deepEqual(await music('.voice-music'), sends);
+  assert.equal(await isSaved(), true);
+  assert.equal(await page.run(() => window.asked), 1); // nothing was captured anew
+  await page.click('Make it small again');
 
   // It comes along in a corner, and leads back.
   await other.click('general');
-  await other.until(() => document.querySelector('#screen-float .screen-stage')?.checkVisibility(), 'the small picture');
+  const isSmall = () => other.until(() => document.querySelector('#screen-float .screen-stage')?.checkVisibility(), 'the small picture');
+  await isSmall();
   assert.equal(await corners(other), 'red green blue yellow');
   assert.deepEqual(await other.flaws(), []);
+
+  // It can be moved, but not out of the window. That's no click, so it stays small.
+  const lies = () => other.run(() => { const { left, top, width, height } = document.querySelector('#screen-float').getBoundingClientRect(); return [left, top, width, height].map(Math.round); });
+  const [left, top, width, height] = await lies();
+  assert.deepEqual([left + width, top + height], [1280 - 22, 800 - 104]);
+  const mouse = (type, x, y, buttons) => other.command('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+  const moves = async (x, y, { drop = true } = {}) => {
+    const [fromX, fromY] = await lies();
+    await mouse('mousePressed', fromX + 60, fromY + 50, 1);
+    for (let i = 1; i <= 4; i++) await mouse('mouseMoved', fromX + 60 + x * i / 4, fromY + 50 + y * i / 4, 1);
+    if (drop) await mouse('mouseReleased', fromX + 60 + x, fromY + 50 + y, 0);
+  };
+  const saved = async () => (await other.run(() => import('/api.mjs').then((api) => api.ask('voice/settings', {})))).voice.screen.place;
+  await moves(-300, -200);
+  assert.deepEqual(await lies(), [left - 300, top - 200, width, height]);
+  assert.ok((await saved()).x > 0.5);
+  await moves(200, 100, { drop: false });
+  assert.deepEqual((await lies()).slice(0, 2), [left - 100, top - 100]);
+  await other.key('Escape'); // changed their mind
+  await mouse('mouseReleased', 700, 500, 0);
+  assert.deepEqual((await lies()).slice(0, 2), [left - 300, top - 200]);
+  await moves(-3000, -3000);
+  assert.deepEqual((await lies()).slice(0, 2), [8, 56]);
+  assert.deepEqual(await saved(), { x: 0, y: 0 });
+  await moves(3000, 3000);
+  assert.deepEqual(await lies(), [1280 - width - 8, 800 - height - 8, width, height]);
+  await other.size(900, 640); // it stays in the window, and in its corner
+  assert.deepEqual(await lies(), [900 - width - 8, 640 - height - 8, width, height]);
+  await other.size(1280, 800);
+  await other.run(() => document.querySelector('#screen-float .stage-back').focus());
+  await other.key('ArrowLeft');
+  await other.key('ArrowUp');
+  const place = [1280 - width - 8 - 24, 800 - height - 8 - 24, width, height];
+  assert.deepEqual(await lies(), place);
+  // A click still leads back, and next time it's at its new place.
+  await other.click('#screen-float canvas');
+  await other.until(() => document.querySelector('#voice-stage .screen-stage')?.checkVisibility(), 'the large picture');
+  await other.click('general');
+  await isSmall();
+  assert.deepEqual(await lies(), place);
   await other.click('Back to the voice channel');
   await other.until(() => document.querySelector('#voice-stage .screen-stage')?.checkVisibility(), 'the large picture');
   await other.click('Stop watching');
@@ -3147,6 +3282,8 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
   await page.see('Nobody is watching yet');
   await other.click('Mira’s screen, watch');
   await until(async () => await corners(other) === 'red green blue yellow', 'the picture again');
+  assert.deepEqual(await slider(), ['90', '200', '0.45', '90%']); // it was kept
+  await until(async () => { const [left] = await loud(); return left > usual - 3 && left < usual + 1; }, 'the sound as before');
 
   // The window is closed.
   await page.endShow();
@@ -3182,6 +3319,101 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
   await until(() => !people().some(({ member, sharing }) => member === 1 && sharing), 'the end');
   assert.equal(await own(), null);
   await page.see('Watch');
+});
+
+pageTest('the sound of your PC while you share: off at first, on a PC without speakers, and in every size of the window', async (t) => {
+  const chosen = [];
+  const { page } = await atHome(t, { desktop: desktopWithScreens(chosen) });
+  await page.run(async () => { const { ask } = await import('/api.mjs'); const id = document.querySelector('.server-list li').dataset.key; await ask('channel/create', { server: id, name: 'Lounge', topic: '', kind: 'voice' }); });
+  await page.click('.channel-item[title="Lounge"]');
+  await inVoice(page);
+  await page.run(() => {
+    const real = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+    window.speakers = false;
+    navigator.mediaDevices.getDisplayMedia = async (wish) => {
+      if (!wish.audio) return real(wish);
+      const stream = await real({ video: wish.video });
+      if (!window.speakers) {
+        for (const track of stream.getTracks()) track.stop();
+        throw new DOMException('Could not start audio source', 'NotReadableError');
+      }
+      const context = new AudioContext();
+      const out = new MediaStreamAudioDestinationNode(context, { channelCount: 2 });
+      const tone = new OscillatorNode(context, { frequency: 440 });
+      tone.connect(out);
+      tone.start();
+      return new MediaStream([...stream.getVideoTracks(), ...out.stream.getAudioTracks()]);
+    };
+    // What goes to the part that packs and sends it.
+    const Processor = MediaStreamTrackProcessor;
+    window.MediaStreamTrackProcessor = class extends Processor { constructor(wish) { super(wish); if (wish.track.kind === 'audio') window.given = wish.track; } };
+    window.loudest = async () => {
+      const track = window.given.clone();
+      const reader = new Processor({ track }).readable.getReader();
+      let most = 0;
+      for (let i = 0; i < 15; i++) {
+        const { value } = await reader.read();
+        const samples = new Float32Array(value.numberOfFrames);
+        value.copyTo(samples, { planeIndex: 0, format: 'f32-planar' });
+        value.close();
+        if (i > 4) for (const sample of samples) most = Math.max(most, Math.abs(sample));
+      }
+      track.stop();
+      return most;
+    };
+  });
+  const music = () => page.run(() => { const node = document.querySelector('.voice-music'); return node.checkVisibility() && [node.title, node.disabled]; });
+  const share = async ({ withSound }) => {
+    await page.click('.voice-tools [aria-label="Share your screen"]');
+    await page.click('Rocket Game');
+    if (await page.run(() => document.querySelector('#share-sound').checked) !== withSound) await page.click('[for="share-sound"]');
+    await page.click('Share');
+    await page.see('Nobody is watching yet');
+  };
+  assert.equal(await music(), false);
+
+  // Without speakers, there's still the picture.
+  await share({ withSound: true });
+  await page.see('there’s no sound of your PC to send', { anywhere: true });
+  assert.deepEqual(chosen, [['window:77:0', true], ['window:77:0', false]]);
+  assert.deepEqual(await music(), ['There’s no sound of your PC to send', true]);
+  await page.click('Stop');
+  await inVoice(page);
+  assert.equal(await music(), false);
+
+  // While it's off, there's really nothing: not one sample of it.
+  await page.run(() => { window.speakers = true; });
+  await share({ withSound: false });
+  assert.deepEqual(await music(), ['Also send the sound of your PC', false]);
+  assert.equal(await page.run(() => window.loudest()), 0);
+  await page.click('.voice-music');
+  assert.deepEqual(await music(), ['Stop sending the sound of your PC', false]);
+  assert.ok(await page.run(() => window.loudest()) > 0.5);
+  await page.click('.voice-music');
+  assert.equal(await page.run(() => window.loudest()), 0);
+
+  // One button more in the bar still leaves room for the name, and in a narrow window for the servers.
+  const wrong = [];
+  for (const [width, app, wish] of [[420, false], [780, true], [1280, true, 220], [1280, true, 300], [1280, true, 480]]) {
+    await page.size(width, 760);
+    await page.until((wide) => innerWidth === wide, 'the size', width);
+    const place = await page.run((inApp, column) => {
+      document.body.classList.toggle('desktop-app', inApp);
+      document.body.dataset.panel = 'room'; // the list of channels makes way in a narrow window
+      if (column) document.documentElement.style.setProperty('--channels-wish', `${column}px`);
+      const box = (what) => document.querySelector(what).getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.voice-tools button')].filter((node) => node.checkVisibility()).map((node) => node.getBoundingClientRect());
+      const rail = document.querySelector('.rail');
+      return { edge: box('#me-panel').right, name: box('.voice-where').width, count: buttons.length, last: Math.max(...buttons.map(({ right }) => right)), top: box('#voice-bar').top, servers: rail.getBoundingClientRect().bottom - parseFloat(getComputedStyle(rail).paddingBottom) };
+    }, app, wish);
+    if (place.count !== 5) wrong.push(`${width}/${wish}: ${place.count} buttons`);
+    if (place.last > place.edge - 8) wrong.push(`${width}/${wish}: the buttons end at ${place.last}, and the bar at ${place.edge}`);
+    if (width !== 780 && place.name < 60) wrong.push(`${width}/${wish}: only ${place.name} pixels for the name`);
+    if (width === 420 && place.servers < 0) wrong.push('no room for the servers on a phone');
+    if (width === 780 && place.servers > place.top) wrong.push(`the servers end at ${place.servers}, and the bar begins at ${place.top}`);
+    if (process.env.PICTURES) (await import('node:fs')).writeFileSync(`${process.env.PICTURES}/music-${width}-${wish}.png`, await page.picture());
+  }
+  assert.deepEqual(wrong, []);
 });
 
 pageTest('screens in the hands of those who look after the server: stopping one, who may share, and how much the server sends', async (t) => {
@@ -3344,7 +3576,7 @@ pageTest('shortcuts in the app: choosing keys, and what they do while you look a
   await page.click('.channel-item[title="Lounge"]');
   await inVoice(page);
   await hears(page, 'join');
-  const bar = () => page.run(() => [...document.querySelectorAll('.voice-tools button')].map((node) => node.title));
+  const bar = () => page.run(() => [...document.querySelectorAll('.voice-tools button')].filter((node) => node.checkVisibility()).map((node) => node.title));
   assert.deepEqual(await bar(), ['Mute (Ctrl + Shift + M)', 'Deafen (F8)', 'Share your screen', 'Leave the voice channel (Ctrl + Alt + 5)']);
   page.app.useShortcut('mute');
   await page.until(() => document.querySelector('.voice-tools button').ariaLabel === 'Unmute', 'muted');

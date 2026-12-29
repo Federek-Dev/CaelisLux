@@ -4,13 +4,16 @@ import { createReadStream } from 'node:fs';
 import { mkdir, open, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { cleanVersion, isNewer } from '../../shared/version.mjs';
+import { readNews } from './news.mjs';
 import { UPDATE_KEYS } from './update-key.mjs';
 
 /**
  * Updates of the desktop app, see "Updates" in SECURITY.md. Each release on GitHub has a small file with the newest
  * versions, signed with a key that isn't on GitHub. Nothing that differs from this list is ever started.
  *
- *   updates.json: { list, signature }. `list` is this as JSON: { app: { version, size, sha256 }, server: { version } }
+ *   updates.json: { list, signature }. `list` is this as JSON: { app: { version, size, sha256 }, server: { version }, news }
+ *
+ * `news` is for messages to everyone, see news.mjs. Lists from before 1.0.1 don't have it.
  *
  * Unknown fields in the list are ignored, so later versions can add some.
  */
@@ -21,12 +24,13 @@ export const LIST_NAME = 'updates.json';
 export const SIGNED_AS = 'CaelisLux updates 1\n';
 export const setupName = (version) => `CaelisLux-${version}-Setup-x64.exe`;
 
-const MOST_LIST = 16 * 1024;
+/** Bytes. Never more than this, because CaelisLux 1.0.0 ignores longer ones. */
+export const MOST_LIST = 16 * 1024;
 const MOST_SETUP = 1024 ** 3;
 const MOST_HOPS = 5;
 const HOUR = 60 * 60 * 1000;
 /** `first`: after the start. `next`: after a look that worked. `again`: after one that didn't. `busy`: a download by itself would disturb a call. `stalled`: without any bytes. */
-const TIMES = { first: 10_000, next: 12 * HOUR, again: HOUR, busy: HOUR / 6, look: 20_000, stalled: 45_000, show: 250, gone: 5000 };
+const TIMES = { first: 10_000, next: 3 * HOUR, again: HOUR, busy: HOUR / 6, look: 20_000, stalled: 45_000, show: 250, gone: 5000 };
 
 /** The message is shown as it is. */
 export class UpdateError extends Error {}
@@ -34,7 +38,7 @@ const notGenuine = () => new UpdateError('This download wasn’t the genuine Cae
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-/** Gives { app: { version, size, sha256 }, server: { version } } if one of the keys has signed it. Everything else throws. */
+/** Gives { app: { version, size, sha256 }, server: { version }, news } if one of the keys has signed it. Everything else throws. */
 export function readList(bytes, keys = UPDATE_KEYS) {
   const wrong = () => new UpdateError('GitHub’s list of versions isn’t genuine. CaelisLux ignores it.');
   let list;
@@ -48,7 +52,7 @@ export function readList(bytes, keys = UPDATE_KEYS) {
   } catch { throw wrong(); }
   const { app, server } = isObject(list) ? list : {};
   if (!cleanVersion(app?.version) || !cleanVersion(server?.version) || !/^[0-9a-f]{64}$/.test(app.sha256) || !Number.isSafeInteger(app.size) || app.size < 1 || app.size > MOST_SETUP) throw wrong();
-  return { app: { version: app.version, size: app.size, sha256: app.sha256 }, server: { version: server.version } };
+  return { app: { version: app.version, size: app.size, sha256: app.sha256 }, server: { version: server.version }, news: readNews(list.news) };
 }
 
 export function isAllowed({ protocol, hostname, port, username, password }) {
@@ -67,6 +71,18 @@ async function load(address, { fetchFn, signal }) {
     url = new URL(next, url);
   }
   throw new UpdateError('GitHub sent CaelisLux to an unknown address, so it stopped there.');
+}
+
+/** The signed list that every app reads, as it's on GitHub. */
+export async function loadList({ fetchFn = fetch, signal }) {
+  const answer = await load(`${RELEASES}/latest/download/${LIST_NAME}`, { fetchFn, signal });
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of answer.body) {
+    if ((size += chunk.length) > MOST_LIST) throw new UpdateError('GitHub’s list of versions isn’t genuine. CaelisLux ignores it.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 async function hashOf(file) {
@@ -92,9 +108,10 @@ export function startSetup(file, { again }) {
 
 /**
  * `folder` is only for setup files. `isBusy`: whether you're talking to someone. Until set() is called, nothing happens.
- * The state is 'idle', 'loading', 'ready' or 'starting'. `next` is the newer version, or null.
+ * The state is 'idle', 'loading', 'ready' or 'starting'. `next` is the newer version, or null. `onNews` gets the messages
+ * to everyone after each look that worked.
  */
-export function createUpdates({ version, folder, onChange = () => {}, isBusy = () => false, keys = UPDATE_KEYS, fetchFn = fetch, run = startSetup, times: given = {} }) {
+export function createUpdates({ version, folder, onChange = () => {}, onNews = () => {}, isBusy = () => false, keys = UPDATE_KEYS, fetchFn = fetch, run = startSetup, times: given = {} }) {
   const times = { ...TIMES, ...given };
   const wish = { look: false, auto: false };
   let [state, next, server, looked, done] = ['idle', null, null, null, 0];
@@ -126,16 +143,10 @@ export function createUpdates({ version, folder, onChange = () => {}, isBusy = (
   async function lookNow() {
     try {
       const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(times.look)]);
-      const answer = await load(`${RELEASES}/latest/download/${LIST_NAME}`, { fetchFn, signal });
-      const chunks = [];
-      let size = 0;
-      for await (const chunk of answer.body) {
-        if ((size += chunk.length) > MOST_LIST) throw new UpdateError('GitHub’s list of versions isn’t genuine. CaelisLux ignores it.');
-        chunks.push(chunk);
-      }
-      const list = readList(Buffer.concat(chunks), keys);
+      const list = readList(await loadList({ fetchFn, signal }), keys);
       server = list.server.version;
       looked = Date.now();
+      if (!closed) onNews(list.news);
       plan(times.next);
       if (['loading', 'starting'].includes(state)) return; // that one first
       next = isNewer(list.app.version, version) ? list.app : null;

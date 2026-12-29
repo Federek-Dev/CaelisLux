@@ -69,6 +69,17 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
     talk: () => talk, sound, onChange, settings: () => app.voice.screen,
     nameOf: (member) => find(serverOf(talk?.server)?.members ?? [], member)?.name ?? 'Someone',
     back: () => { if (talk) show(talk.server, talk.channel); },
+    volumes: {
+      of: (member) => serverOf(talk?.server)?.screenVolumes[member] ?? 100,
+      /** Counts from now on. What it gives saves it, a moment after the last movement of the slider. */
+      set(member, volume) {
+        const id = talk?.server;
+        const place = id === FRIENDS ? chats() : servers.get(id);
+        if (!place) return () => {};
+        place.screenVolumes = { ...place.screenVolumes, [member]: volume };
+        return () => ask('voice/volume', { server: id, member, volume, screen: true }).catch(complain);
+      },
+    },
   });
 
   // ---- A call with a friend ----
@@ -242,10 +253,11 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
     return `${channel?.name ?? '…'} · ${server?.name ?? '…'}`;
   }
   const tool = (act) => button('icon-button voice-tool', '', act);
-  const [mic, ears, screen, end] = [tool(toggleMuted), tool(toggleDeaf), tool(toggleShare), tool(leave)];
+  const [mic, ears, music, screen, end] = [tool(toggleMuted), tool(toggleDeaf), tool(() => screens.toggleMusic()), tool(toggleShare), tool(leave)];
+  music.classList.add('voice-music');
   end.append(icon('hang-up'));
   end.classList.add('voice-end');
-  bar.append(place, el('div', 'voice-tools', mic, ears, screen, end));
+  bar.append(place, el('div', 'voice-tools', mic, ears, music, screen, end));
 
   /** `action` is what a shortcut would do. Its keys are shown too. */
   function paintTool(node, off, symbols, label, action) {
@@ -283,6 +295,7 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
     paintTool(mic, now.muted, ['mic', 'mic-off'], silenced() ? 'Muted for everyone' : channel?.speaks === false ? 'You can only listen here' : problem ? 'Your microphone doesn’t work. Try again' : now.muted ? 'Unmute' : 'Mute', 'mute');
     paintTool(ears, now.deaf, ['ear', 'ear-off'], now.deaf ? 'Undeafen' : 'Deafen', 'deafen');
     screen.hidden = waits || !server?.screens;
+    screens.paintMusic(music);
     end.ariaLabel = waits && call.caller ? 'Cancel the call' : waits || isCall(talk) ? 'Hang up' : 'Leave the voice channel';
     paintTool(screen, screens.sharing, ['screen', 'screen-off'], screens.sharing ? 'Stop sharing your screen' : channel?.shares ? 'Share your screen' : 'You can’t share your screen here', 'share');
     end.title = withKeys(end.ariaLabel, 'leave');

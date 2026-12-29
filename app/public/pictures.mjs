@@ -42,27 +42,40 @@ export function paintFace(node, { id, name, color, avatar, server, avatarUrl }) 
   const address = avatarUrl ?? (avatar ? mediaUrl(server, avatar) : null);
   // A picture that didn't load, for example without a connection, gets another chance after a while.
   const usable = address && Date.now() - (failed.get(address) ?? 0) > 20_000;
-  if (usable) {
-    let picture = node.querySelector('img');
-    if (!picture) {
-      picture = el('img', 'face-picture'); // fills its face, wherever that is
-      picture.alt = '';
-      picture.draggable = false;
-      node.replaceChildren(picture);
-    }
-    if (picture.getAttribute('src') !== address) {
-      picture.src = address;
-      picture.onerror = () => { failed.set(address, Date.now()); node.replaceChildren(initial(name)); };
-    }
-  } else setText(node, initial(name));
+  if (!usable) setText(node, initial(name));
+  else if (node.querySelector('img')?.getAttribute('src') !== address) {
+    // Always a new element. The one from before would show someone else until this picture is there.
+    const picture = Object.assign(el('img', 'face-picture'), { alt: '', draggable: false, src: address }); // fills its face, wherever that is
+    picture.onerror = () => {
+      failed.set(address, Date.now());
+      if (picture.parentElement === node) node.replaceChildren(initial(name));
+    };
+    node.replaceChildren(picture);
+  }
   paintTone(node, id);
   node.style.backgroundColor = usable ? 'transparent' : color ?? '';
   node.style.color = color ? inkOn(color) : '';
 }
 
-// ---- Making a picture fit ----
-
 const toBlob = (canvas, type, quality) => new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+
+// ---- Copying ----
+
+/** Puts a picture into the clipboard. That takes only PNG, so it becomes one here. Of a GIF, it's the first picture. Has to come soon after a click. */
+export function copyPicture(address) {
+  const make = async () => {
+    const picture = Object.assign(new Image(), { src: address });
+    await picture.decode();
+    const canvas = Object.assign(el('canvas'), { width: picture.naturalWidth, height: picture.naturalHeight });
+    canvas.getContext('2d').drawImage(picture, 0, 0);
+    const png = await toBlob(canvas, 'image/png');
+    if (!png) throw new Error('This picture is too large to copy.');
+    return png;
+  };
+  return navigator.clipboard.write([new ClipboardItem({ 'image/png': make() })]);
+}
+
+// ---- Making a picture fit ----
 
 function hasHoles(canvas) {
   const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);

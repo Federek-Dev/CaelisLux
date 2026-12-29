@@ -1,6 +1,7 @@
 import { ask } from './api.mjs';
 import { choices, closeDialog, form, makeSwitch, openDialog } from './dialogs.mjs';
 import { $, button, complain, el, icon, inform, paintRange, setText } from './dom.mjs';
+import { makeMovable } from './dragging.mjs';
 import { RATE } from './sound-parts.mjs';
 
 /**
@@ -9,14 +10,31 @@ import { RATE } from './sound-parts.mjs';
  */
 
 const SOON = 15_000; // ms in which a screen that has ended comes back by itself
+const LOUDEST = 200; // percent. 100 is as loud as the other person hears it, and in the middle of the slider
 const IDLE = 2500; // ms without the mouse until the buttons on a large picture are gone
+const KEEP = 100; // pieces of sound, one second. The engine keeps only a tenth of that, so the rest was lost whenever a game kept this PC busy
+const FADE = 0.02; // seconds, or the sound of the PC would click when it's switched
 const inApp = () => document.body.classList.contains('desktop-app');
-/** The sound of the PC comes at the rate of its speakers, and often that isn't ours: { track, close }. */
-function convert(track) {
+/**
+ * The sound of the PC comes at the rate of its speakers, and often that isn't ours. While it's switched off, silence takes its
+ * place right here, so nothing of it is packed or sent: { track, on, set(on), close }.
+ */
+function convert(track, on) {
   const context = new AudioContext({ sampleRate: RATE, sinkId: { type: 'none' } });
   const out = new MediaStreamAudioDestinationNode(context, { channelCount: 2 });
-  new MediaStreamAudioSourceNode(context, { mediaStream: new MediaStream([track]) }).connect(out);
-  return { track: out.stream.getAudioTracks()[0], close: () => context.close().catch(() => {}) };
+  const gate = new GainNode(context, { gain: Number(on) });
+  new MediaStreamAudioSourceNode(context, { mediaStream: new MediaStream([track]) }).connect(gate).connect(out);
+  return {
+    track: out.stream.getAudioTracks()[0], on,
+    set(next) {
+      this.on = next;
+      const now = context.currentTime;
+      gate.gain.cancelScheduledValues(now);
+      gate.gain.setValueAtTime(gate.gain.value, now);
+      gate.gain.linearRampToValueAtTime(Number(next), now + FADE);
+    },
+    close: () => context.close().catch(() => {}),
+  };
 }
 const address = (line) => `${location.origin.replace('http', 'ws')}${line}`;
 const PROBLEMS = {
@@ -27,12 +45,18 @@ const PROBLEMS = {
 /**
  * `talk()` is the voice channel you're in, with what you share and watch there. `nameOf(member)` is someone in it. `sound` is
  * from sound.mjs. `settings()` has the last choices, and `onChange()` draws the page again. `back()` shows the voice channel.
+ * `volumes`: how loud you hear the screens of each person, in percent: of(member), and set(member, volume), which gives a
+ * function that saves it.
  */
-export function createScreens({ talk, nameOf, sound, settings, onChange, back }) {
+export function createScreens({ talk, nameOf, sound, settings, onChange, back, volumes }) {
   let shown = null; // what you share: { stream, worker, video, music }
   let stage = null; // what you watch: { member, node, … }. With `own`, it's your own screen
   let ended = null; // { member, until }: someone whose screen you were watching
-  let volume = 100; // of the sound of screens. It stays until CaelisLux ends
+  /** The small picture stays where you put it, also after a restart. */
+  const putFloat = makeMovable($('screen-float'), (place) => {
+    settings().place = place;
+    ask('voice/settings', { screen: settings() }).catch(complain);
+  });
 
   // ---- Your screen ----
 
@@ -52,15 +76,43 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
     onChange();
   }
 
+  /** The sound of your PC, while you go on sharing. It's always captured with the picture, because the browser engine can't add it later. */
+  function toggleMusic() {
+    const { music } = shown ?? {};
+    if (!music) return;
+    music.set(settings().sound = !music.on);
+    ask('voice/settings', { screen: settings() }).catch(complain);
+    onChange();
+  }
+  /** The button for it, in the bar and on your own large screen. */
+  function paintMusic(node) {
+    node.hidden = !shown;
+    if (!shown) return;
+    const { music } = shown;
+    const symbol = music?.on ? 'speaker' : 'speaker-off';
+    if (node.dataset.symbol !== symbol) {
+      node.dataset.symbol = symbol;
+      node.replaceChildren(icon(symbol));
+    }
+    node.classList.toggle('sending', Boolean(music?.on));
+    node.classList.toggle('faint', !music);
+    node.disabled = !music;
+    node.ariaLabel = node.title = !music ? 'There’s no sound of your PC to send' : music.on ? 'Stop sending the sound of your PC' : 'Also send the sound of your PC';
+  }
+
   /** Has to come soon after a click, or the browser engine refuses. `source` is from the window's own list. */
   async function begin(source, { height, rate, sound: withSound }) {
     if (typeof VideoEncoder === 'undefined' || typeof MediaStreamTrackProcessor === 'undefined') throw new Error('This browser can’t share a screen. The CaelisLux app, Chrome and Edge can.');
-    if (source) await ask('screen/choose', { source, sound: withSound });
+    const capture = async (audible) => {
+      if (source) await ask('screen/choose', { source, sound: audible });
+      return navigator.mediaDevices.getDisplayMedia({ video: { height: { max: height }, width: { max: height * 16 / 9 }, frameRate: { ideal: rate, max: rate } },
+        // Without the sound of this page, or the others would hear themselves.
+        audio: audible && { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48_000, restrictOwnAudio: true }, systemAudio: audible ? 'include' : 'exclude', selfBrowserSurface: 'exclude' });
+    };
     let stream;
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: { height: { max: height }, width: { max: height * 16 / 9 }, frameRate: { ideal: rate, max: rate } },
-        // Without the sound of this page, or the others would hear themselves.
-        audio: withSound && { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48_000, restrictOwnAudio: true }, systemAudio: withSound ? 'include' : 'exclude', selfBrowserSurface: 'exclude' });
+      // Without speakers there may be no sound to capture, and then the engine gives no picture either.
+      stream = await capture(true).catch((error) => { if (error.name === 'NotAllowedError') throw error; return capture(false); });
     } catch (error) {
       if (error.name in PROBLEMS && !PROBLEMS[error.name]) return;
       throw new Error(PROBLEMS[error.name] ?? 'This can’t be shared at the moment. Choose something else.');
@@ -69,7 +121,7 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
     const [picture] = stream.getVideoTracks();
     const [sounds] = stream.getAudioTracks();
     const video = Object.assign(el('video'), { muted: true, autoplay: true, playsInline: true, srcObject: new MediaStream([picture]) });
-    const mine = shown = { stream, video, worker: null, music: sounds ? convert(sounds) : null };
+    const mine = shown = { stream, video, worker: null, music: sounds ? convert(sounds, withSound) : null };
     picture.onended = () => { stop(); inform('You’re not sharing your screen any more, because that window was closed.'); };
     try {
       const { line } = await ask('screen/share');
@@ -81,8 +133,10 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
         stop();
         if (broken) complain('This PC can’t turn a screen into a video.');
       };
-      const [pictures, tones] = [picture, mine.music?.track].map((track) => (track ? new MediaStreamTrackProcessor({ track }).readable : null));
+      const pictures = new MediaStreamTrackProcessor({ track: picture }).readable;
+      const tones = mine.music && new MediaStreamTrackProcessor({ track: mine.music.track, maxBufferSize: KEEP }).readable;
       worker.postMessage({ line: address(line), pictures, tones, wish: { height, rate } }, [pictures, tones].filter(Boolean));
+      if (withSound && !sounds) inform(inApp() ? 'The others see your screen, but there’s no sound of your PC to send. Are speakers or headphones connected?' : 'The others see your screen, but your browser doesn’t give the sound of your PC. Share again and allow it there.');
     } catch (error) {
       if (shown === mine) stopCapture();
       throw error;
@@ -104,7 +158,7 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
     const motion = choices('Frame rate', [['15 FPS', 15], ['30 FPS', 30], ['60 FPS', 60]], wish.rate, setRate);
     motion.nodes[0].append(goodFor);
     setRate(wish.rate);
-    const withSound = makeSwitch('share-sound', 'Also send the sound of your PC', 'Everything you hear, except for CaelisLux', (on) => { wish.sound = on; });
+    const withSound = makeSwitch('share-sound', 'Also send the sound of your PC', 'Everything you hear, except for CaelisLux. You can switch it while you share', (on) => { wish.sound = on; });
     withSound.input.checked = wish.sound;
     const node = form([...inApp() ? [list, note] : [], el('div', 'share-options', el('div', '', ...quality.nodes), el('div', '', ...motion.nodes)), el('div', 'sheet-card', withSound.node)], 'Share', async (leave) => {
       if (inApp() && !source) throw new Error('Choose a window or a screen first.');
@@ -153,8 +207,9 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
     note.hidden = own;
     const title = el('span', 'stage-name');
     const eyes = el('span', 'stage-count');
-    const range = Object.assign(el('input'), { type: 'range', min: 0, max: 100, ariaLabel: 'Volume of this screen' });
-    const loud = el('div', 'stage-volume', icon('voice'), range);
+    const range = Object.assign(el('input'), { type: 'range', min: 0, max: LOUDEST, step: 5, ariaLabel: 'Volume of this screen' });
+    const percent = el('output', 'range-value');
+    const loud = el('div', 'stage-volume', icon('voice'), range, percent);
     const [large, end, home, quit] = [['expand', 'Full screen', fill], ['close', own ? 'Make it small again' : 'Stop watching', leave], ['prev', 'Back to the voice channel', back], ['screen-off', 'Stop sharing', stop]].map(([symbol, label, act]) => {
       const node = button('icon-button', '', act);
       node.append(icon(symbol));
@@ -162,9 +217,10 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
       return node;
     });
     home.classList.add('stage-back');
+    const music = button('icon-button', '', toggleMusic);
     large.classList.add('stage-large');
-    const node = el('div', 'screen-stage', picture, note, el('div', 'stage-bar', title, eyes, el('span', 'spacer'), ...own ? [quit] : [loud, home], large, end));
-    const mine = { member, own, node, picture, note, title, eyes, worker: null, idle: null };
+    const node = el('div', 'screen-stage', picture, note, el('div', 'stage-bar', title, eyes, el('span', 'spacer'), ...own ? [music, quit] : [loud, home], large, end));
+    const mine = { member, own, node, picture, note, title, eyes, music, worker: null, idle: null };
 
     function fill() {
       if (document.fullscreenElement) void document.exitFullscreen();
@@ -179,11 +235,15 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
     node.addEventListener('focusin', wake);
     picture.addEventListener('dblclick', fill);
     picture.addEventListener('click', () => { if (node.parentElement === $('screen-float')) back(); });
-    paintRange(range, volume);
+    const paintVolume = (volume) => { paintRange(range, volume); setText(percent, `${volume}%`); };
+    let saving = null;
+    paintVolume(volumes.of(member));
     range.addEventListener('input', () => {
-      volume = Number(range.value);
-      paintRange(range, volume);
+      const volume = Number(range.value);
+      paintVolume(volume);
       sound.setTone(volume / 100);
+      clearTimeout(saving);
+      saving = setTimeout(volumes.set(member, volume), 250);
     });
     wake();
     return mine;
@@ -237,7 +297,7 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
         if (playing === false) setText(mine.note, 'Waiting for the picture…');
       };
       const paper = mine.picture.transferControlToOffscreen();
-      const tones = sound.beginTone(volume / 100);
+      const tones = sound.beginTone(volumes.of(member) / 100);
       worker.postMessage({ line: address(line), canvas: paper, sound: tones }, [paper, tones]);
     } catch (error) {
       if (stage === mine) { closeStage(); onChange(); }
@@ -247,7 +307,7 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
   }
 
   return {
-    choose, stop, watch, watchOwn, leave,
+    choose, stop, watch, watchOwn, leave, toggleMusic, paintMusic,
     get sharing() { return Boolean(shown || talk()?.share); },
     get watched() { return stage?.member ?? null; },
     get preview() { return shown?.video ?? null; },
@@ -272,7 +332,7 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
       else if (ended.seen) void watch(ended.member, { quiet: true });
     },
     /**
-     * Puts the picture on the page of the voice channel, or into the corner while you look at something else. You know what's on
+     * Puts the picture on the page of the voice channel, or on top of the page while you look at something else. You know what's on
      * your own screen, so that one waits on the page. `viewers` are the names of those who watch it.
      */
     render(room, viewers) {
@@ -285,8 +345,10 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back })
       $('voice-stage').hidden = !stage || !room;
       float.hidden = !stage || room || stage.own;
       if (!stage) return;
+      putFloat(settings().place);
       const name = stage.own ? 'Your screen' : `${nameOf(stage.member)}’s screen`;
       setText(stage.title, name);
+      paintMusic(stage.music);
       stage.picture.ariaLabel = name;
       stage.eyes.hidden = viewers.length < (stage.own ? 1 : 2);
       stage.eyes.replaceChildren(icon('eye'), String(viewers.length));

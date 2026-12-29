@@ -141,6 +141,27 @@ export function createStrength() {
   };
 }
 
+const SPARE = 40; // ms that every picture waits, so that uneven ones still move evenly
+const [EASE, FAR, MOST] = [20, 100, 1500]; // ms: how much this changes at a time, from where on it does at once, and the limit
+const SILENT = 5000; // ms without sound
+/** How long the pictures wait: as long as the sound does. Without sound, only for a moment. Everything is in ms. */
+export function createHold() {
+  let hold = SPARE;
+  let heardAt = -Infinity;
+  const go = (to) => { hold = Math.abs(to - hold) > FAR ? to : hold + Math.max(-EASE, Math.min(EASE, to - hold)); };
+  return {
+    get now() { return hold; },
+    /** The sound is `wait` later at the moment than the fastest way here. This comes about four times a second. */
+    hear(wait, now) {
+      const to = Math.max(SPARE, Math.min(MOST, wait));
+      if (now - heardAt > SILENT) hold = to; // it has just begun
+      else go(to);
+      heardAt = now;
+    },
+    look(now) { if (now - heardAt > SILENT) go(SPARE); },
+  };
+}
+
 /** The size of the pictures for a window of this size: the same shape, and not more to see than in a picture of 16 to 9 with this height. */
 export function fitSize(width, height, target) {
   const scale = Math.min(1, Math.sqrt(target * target * 16 / 9 / (width * height)));

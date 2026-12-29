@@ -468,11 +468,13 @@ test('the app: how you talk and hear is kept, and strange values aren’t', asyn
   const file = path.join(temporaryFolder(t), 'account.vault');
   const vault = () => createVault({ file, protector: filePermissionProtector() });
   const tom = await appOn(t, link, 'Tom', { vault: vault() });
-  const usual = { input: null, output: null, inputVolume: 100, outputVolume: 100, gate: null, echo: true, noise: 'strong', boost: true, louder: false, screen: { height: 1080, rate: 30, sound: false } };
+  const usual = { input: null, output: null, inputVolume: 100, outputVolume: 100, gate: null, echo: true, noise: 'strong', boost: true, louder: false, deafScreens: false, screen: { height: 1080, rate: 30, sound: false, place: null } };
   assert.deepEqual(tom.last('state').voice, usual);
-  const wish = { input: 'Microphone (USB)', output: 'Headphones', inputVolume: 150, outputVolume: 80, gate: -45, echo: false, noise: 'light', boost: false, louder: true, screen: { height: 720, rate: 60, sound: true } };
+  const wish = { input: 'Microphone (USB)', output: 'Headphones', inputVolume: 150, outputVolume: 80, gate: -45, echo: false, noise: 'light', boost: false, louder: true, deafScreens: true, screen: { height: 720, rate: 60, sound: true, place: { x: 0.25, y: 1 } } };
   assert.deepEqual((await tom.ask('voice/settings', wish)).voice, { ...usual, ...wish });
   assert.deepEqual((await tom.ask('voice/settings', { input: 5, inputVolume: 900, gate: 3, noise: 'x', boost: 'x', louder: 'x', more: 1, screen: { height: 4000, sound: 1 } })).voice, { ...usual, ...wish, screen: usual.screen, input: null, inputVolume: 100, gate: null, noise: 'strong', boost: true, louder: false });
+  for (const place of [{ x: -0.1, y: 0 }, { x: 0, y: 1.1 }, { x: '0', y: 0 }, { x: NaN, y: 0 }, { x: 0.5 }, [0, 0], 'left', 1]) assert.equal((await tom.ask('voice/settings', { screen: { place } })).voice.screen.place, null, JSON.stringify(place));
+  assert.deepEqual((await tom.ask('voice/settings', { screen: { place: { x: 0, y: 0.5, z: 1 } } })).voice.screen.place, { x: 0, y: 0.5 });
   for (const [rate, kept] of [[15, 15], [60, 60], [30, 30], [240, 30], ['15', 30]]) assert.equal((await tom.ask('voice/settings', { screen: { height: 1080, rate, sound: false } })).voice.screen.rate, kept);
   // Until 0.25.0, noise was taken out or not.
   assert.equal((await tom.ask('voice/settings', { noise: false })).voice.noise, 'off');
@@ -481,12 +483,20 @@ test('the app: how you talk and hear is kept, and strange values aren’t', asyn
   for (const volume of [150, 400, 40]) assert.equal((await tom.tell('voice/volume', { member, volume })).status, 200);
   await until(() => tom.entry().volumes[member] === 40);
   for (const volume of [401, -1, 1.5, '5', null]) assert.equal((await tom.tell('voice/volume', { member, volume })).status, 400);
+  // The sound of their screen has one of its own, up to 200%.
+  assert.equal((await tom.tell('voice/volume', { member, volume: 90, screen: true })).status, 200);
+  for (const volume of [201, 400, -1]) assert.equal((await tom.tell('voice/volume', { member, volume, screen: true })).status, 400);
+  await until(() => tom.entry().screenVolumes[member] === 90);
+  assert.equal(tom.entry().volumes[member], 40);
   await tom.app.close();
   const again = await testApp(t, { vault: vault() });
   await again.listen();
   await until(() => again.last('server')?.state === 'online');
-  assert.equal(again.last('server').volumes[member], 40);
+  assert.deepEqual([again.last('server').volumes, again.last('server').screenVolumes], [{ [member]: 40 }, { [member]: 90 }]);
   assert.equal(again.last('state').voice.outputVolume, 80);
   await again.ask('voice/volume', { server: tom.server, member, volume: 100 });
   await until(() => !Object.keys(again.last('server').volumes).length);
+  assert.deepEqual(again.last('server').screenVolumes, { [member]: 90 });
+  await again.ask('voice/volume', { server: tom.server, member, volume: 100, screen: true });
+  await until(() => !Object.keys(again.last('server').screenVolumes).length);
 });

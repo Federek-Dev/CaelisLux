@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Federek-Dev/CaelisLux/releases/latest"><img src="https://img.shields.io/badge/download-Windows%20x64-7c3aed" alt="Download for Windows x64"></a>
-  <img src="https://img.shields.io/badge/version-1.0.0-8b5cf6" alt="Version 1.0.0">
+  <img src="https://img.shields.io/badge/version-1.0.1-8b5cf6" alt="Version 1.0.1">
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5b21b6" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/server-Windows%20%7C%20Linux-6d28d9" alt="Servers run on Windows and Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-4c1d95" alt="GPL-3.0-or-later"></a>
@@ -59,7 +59,7 @@
 
 CaelisLux runs on **Windows 10 and 11 (64-bit)** and needs no administrator rights.
 
-1. Download **`CaelisLux-1.0.0-Setup-x64.exe`** from the [latest release](https://github.com/Federek-Dev/CaelisLux/releases/latest) and run it.
+1. Download **`CaelisLux-1.0.1-Setup-x64.exe`** from the [latest release](https://github.com/Federek-Dev/CaelisLux/releases/latest) and run it.
 2. CaelisLux isn't code-signed yet, so Windows may say *"Windows protected your PC"*. Choose **More info › Run anyway**.
 3. Pick a name. Then paste an invite link to join a server, host one yourself, or add a friend for a private chat.
 

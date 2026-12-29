@@ -37,9 +37,9 @@ test('two people join, chat, close the app and find their messages again', async
   await until(() => mira.last('state'));
   const { media, ...start } = mira.last('state');
   assert.match(media, /^\/media\/[0-9a-f]{64}\/$/);
-  assert.deepEqual(start, { version: '1.2.3', ready: true, problem: null, blocked: [], trusted: [], sounds: true, typing: true, clean: true, requests: true, mailboxHint: true, backupHint: true, updates: true, autoUpdate: false, update: null, background: false, status: 'online', unsaved: null, widths: { channels: null, members: null },
+  assert.deepEqual(start, { version: '1.2.3', ready: true, problem: null, blocked: [], trusted: [], sounds: true, typing: true, clean: true, requests: true, mailboxHint: true, backupHint: true, updates: true, autoUpdate: false, update: null, news: { version: '1.2.3', message: null, messages: [] }, background: false, status: 'online', unsaved: null, widths: { channels: null, members: null },
     profile: { name: '', username: null, bio: '', color: null, design: null, avatar: null, banner: null }, look: { theme: 'lux', own: [], text: null, headings: null, fonts: [] }, servers: [], friends: null, asking: [], hosting: null, backup: null, talk: null, call: null,
-    voice: { input: null, output: null, inputVolume: 100, outputVolume: 100, gate: null, echo: true, noise: 'strong', boost: true, louder: false, screen: { height: 1080, rate: 30, sound: false } }, shortcuts: {} });
+    voice: { input: null, output: null, inputVolume: 100, outputVolume: 100, gate: null, echo: true, noise: 'strong', boost: true, louder: false, deafScreens: false, screen: { height: 1080, rate: 30, sound: false, place: null } }, shortcuts: {} });
   assert.equal((await mira.ask('join', { link: server.link })).code, 'name-not-allowed'); // a name comes first
   await mira.ask('profile', { name: 'Mira' });
   assert.equal((await mira.ask('join', { link: server.link })).code, 'username-not-allowed'); // and a username

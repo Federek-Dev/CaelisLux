@@ -35,6 +35,7 @@ import { createServerBook } from './lib/servers.mjs';
 import { VaultError, createVault } from './lib/vault.mjs';
 import { createVoice } from './lib/voice.mjs';
 import { MOST_SITES, cleanSites, isSite } from './public/links.mjs';
+import { newcomer, readNews, readSeen } from './lib/news.mjs';
 import { UpdateError, createUpdates } from './lib/updates.mjs';
 import { LOOK_LIMITS, THEMES, packTheme } from './public/look.mjs';
 
@@ -47,7 +48,7 @@ import { LOOK_LIMITS, THEMES, packTheme } from './public/look.mjs';
 const PUBLIC = new URL('./public/', import.meta.url);
 const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8', wav: 'audio/wav', mp3: 'audio/mpeg', png: 'image/png', wasm: 'application/wasm' };
 // Every file the page may load. A new file in public/ returns nothing until it is listed here.
-const FILES = ['index.html', 'styles.css', 'lux.css', 'main.mjs', 'api.mjs', 'dom.mjs', 'sky.mjs', 'sounds.mjs', 'messages.mjs', 'search-panel.mjs', 'links.mjs', 'trusted.mjs', 'words.mjs', 'updates.mjs', 'invites.mjs', 'dialogs.mjs', 'place-panel.mjs', 'menu.mjs', 'settings.mjs',
+const FILES = ['index.html', 'styles.css', 'lux.css', 'main.mjs', 'api.mjs', 'dom.mjs', 'sky.mjs', 'sounds.mjs', 'messages.mjs', 'search-panel.mjs', 'links.mjs', 'trusted.mjs', 'words.mjs', 'updates.mjs', 'news.mjs', 'news-card.mjs', 'rich-text.mjs', 'whats-new.mjs', 'invites.mjs', 'dialogs.mjs', 'place-panel.mjs', 'menu.mjs', 'settings.mjs',
   'attachments.mjs', 'voice-details.mjs', 'composer.mjs', 'people.mjs', 'rights.mjs', 'roles.mjs', 'roles-panel.mjs', 'arrange.mjs', 'channels.mjs', 'dragging.mjs', 'pictures.mjs', 'server-picture.mjs', 'server-panel.mjs', 'server-menu.mjs', 'muting.mjs', 'blocking.mjs', 'status.mjs', 'gif.mjs', 'voice.mjs', 'calls.mjs', 'volume.mjs', 'voice-room.mjs', 'voice-settings.mjs', 'shortcuts.mjs', 'screens.mjs', 'screen-parts.mjs', 'screen-out.mjs', 'screen-in.mjs', 'sound.mjs', 'sound-parts.mjs', 'sound-filter.mjs', 'rnnoise.wasm', 'sound-worker.mjs', 'sound-worklet.mjs', 'columns.mjs', 'profile.mjs', 'viewer.mjs', 'names.mjs', 'friends.mjs', 'home.mjs', 'hosting.mjs', 'backup.mjs', 'notices.mjs', 'warnings.mjs', 'look.mjs', 'themes.mjs', 'fonts.mjs',
   'sound-message.wav', 'sound-notification.mp3', 'sound-connected.wav', 'sound-join.wav', 'sound-leave.wav', 'sound-left.wav', 'sound-muted.wav', 'sound-unmuted.wav', 'sound-deafened.wav', 'sound-undeafened.wav', 'sound-shared.wav', 'sound-unshared.wav', 'sound-ringing.wav', 'sound-calling.wav', 'icon.png'];
 // The page checks names and lengths with the same rules as the server.
@@ -115,13 +116,14 @@ const readLabel = (value) => (typeof value === 'string' && value.length > 0 && v
  * decibels, or null to find it out all the time. `echo`: whether it's taken out. `noise`: how that is done, see NOISE. Until
  * 0.25.0, it was true or false. `boost`: whether quiet speech gets louder. `louder`: whether you can turn others up to 400%
  * instead of 200%. `screen`: how a screen of yours is shown, by its height and the pictures per second, and whether the sound
- * of your PC is sent along.
+ * of your PC is sent along. `place` in it: where the small picture of someone else's lies on the page, or null for its corner.
  */
 const NOISE = ['strong', 'light', 'off']; // by RNNoise, by the browser engine, or not at all
-const readScreen = (value) => ({ height: value?.height === 720 ? 720 : 1080, rate: [15, 30, 60].includes(value?.rate) ? value.rate : 30, sound: value?.sound === true });
+const readPlace = (value) => ([value?.x, value?.y].every((at) => Number.isFinite(at) && at >= 0 && at <= 1) ? { x: value.x, y: value.y } : null);
+const readScreen = (value) => ({ height: value?.height === 720 ? 720 : 1080, rate: [15, 30, 60].includes(value?.rate) ? value.rate : 30, sound: value?.sound === true, place: readPlace(value?.place) });
 const readVoice = (value) => ({ input: readLabel(value?.input), output: readLabel(value?.output),
   ...Object.fromEntries(['inputVolume', 'outputVolume'].map((name) => [name, isBetween(value?.[name], 0, 200) ? value[name] : 100])),
-  gate: isBetween(value?.gate, -80, -10) ? value.gate : null, echo: value?.echo !== false, noise: NOISE.includes(value?.noise) ? value.noise : value?.noise === false ? 'off' : 'strong', boost: value?.boost !== false, louder: value?.louder === true, screen: readScreen(value?.screen) });
+  gate: isBetween(value?.gate, -80, -10) ? value.gate : null, echo: value?.echo !== false, noise: NOISE.includes(value?.noise) ? value.noise : value?.noise === false ? 'off' : 'strong', boost: value?.boost !== false, louder: value?.louder === true, deafScreens: value?.deafScreens === true, screen: readScreen(value?.screen) });
 
 /** Checks what came out of the account file, so a file from a later version or a mistake can't confuse the app. */
 function readAccount(data) {
@@ -133,7 +135,7 @@ function readAccount(data) {
   const profile = { ...typeof name === 'string' ? { name } : {}, ...data.profile && typeof data.profile === 'object' ? data.profile : {} };
   // Whoever starts CaelisLux is back.
   const status = isStatus(data.status) && data.status !== 'away' ? data.status : 'online';
-  return { ...rest, status, ...Object.fromEntries([...SWITCHES.map((name) => [name, data[name] !== false]), ...EXTRAS.map((name) => [name, data[name] === true])]), widths: readWidths(data.widths), voice: readVoice(data.voice), shortcuts: readShortcuts(data.shortcuts), trusted: cleanSites(data.trusted), profile, servers };
+  return { ...rest, status, news: readSeen(data.news), ...Object.fromEntries([...SWITCHES.map((name) => [name, data[name] !== false]), ...EXTRAS.map((name) => [name, data[name] === true])]), widths: readWidths(data.widths), voice: readVoice(data.voice), shortcuts: readShortcuts(data.shortcuts), trusted: cleanSites(data.trusted), profile, servers };
 }
 
 /**
@@ -176,7 +178,18 @@ export async function createApp({ port = 0, version = '0.0.0', desktop = null, v
   let look = await openLook();
   const backups = dataFolder && createBackups({ folder: dataFolder, vault, version, places: { look: lookFolder, chats: friendOptions?.folder ?? null, server: hostingOptions?.folder ?? null },
     check(stored) { const checked = readAccount(stored); createProfile(checked.profile); return checked; } });
-  const updates = updateOptions && createUpdates({ version, onChange: (news) => tellPage('update', news), isBusy: () => talking, ...updateOptions });
+  let messages = []; // to everyone, see lib/news.mjs
+  const news = () => ({ version: account ? account.news.version : version, message: account?.news.message ?? null, messages: readNews(messages) });
+  function receiveNews(list) {
+    messages = list;
+    if (!account) return;
+    if (account.news.message === null) {
+      account.news.message = list[0]?.id ?? 0;
+      save().catch(() => {});
+    }
+    tellPage('news', news());
+  }
+  const updates = updateOptions && createUpdates({ version, onNews: receiveNews, onChange: (changed) => tellPage('update', changed), isBusy: () => talking, ...updateOptions });
   const useUpdates = () => updates?.set({ look: account?.updates === true, auto: account?.autoUpdate === true });
   const cache = createFileCache();
   const saved = new Map(); // number -> path of a file saved since the start
@@ -189,7 +202,7 @@ export async function createApp({ port = 0, version = '0.0.0', desktop = null, v
     page.response.write(`event: ${kind}\ndata: ${JSON.stringify(value)}\n\n`);
   }
   const state = () => ({ version, ready: Boolean(book) || Boolean(problem), problem, blocked: blocks?.list() ?? [],
-    ...Object.fromEntries([...SWITCHES.map((name) => [name, account?.[name] ?? true]), ...EXTRAS.map((name) => [name, account?.[name] === true])]), update: updates?.snapshot() ?? null, background: account?.background === true, status: account?.status ?? 'online', unsaved, widths: readWidths(account?.widths), voice: readVoice(account?.voice), shortcuts: account?.shortcuts ?? {}, trusted: account?.trusted ?? [], talk: voice?.snapshot() ?? null, call: calls?.snapshot() ?? null, profile: profile?.snapshot() ?? null, media: `/media/${mediaToken}/`, look: look.snapshot(), servers: book?.snapshot() ?? [], friends: friends?.snapshot() ?? null, asking: requests?.snapshot() ?? [], hosting: hosting?.snapshot() ?? null, backup: backups ? { at: Number.isSafeInteger(account?.backedUp) ? account.backedUp : null } : null });
+    ...Object.fromEntries([...SWITCHES.map((name) => [name, account?.[name] ?? true]), ...EXTRAS.map((name) => [name, account?.[name] === true])]), update: updates?.snapshot() ?? null, news: news(), background: account?.background === true, status: account?.status ?? 'online', unsaved, widths: readWidths(account?.widths), voice: readVoice(account?.voice), shortcuts: account?.shortcuts ?? {}, trusted: account?.trusted ?? [], talk: voice?.snapshot() ?? null, call: calls?.snapshot() ?? null, profile: profile?.snapshot() ?? null, media: `/media/${mediaToken}/`, look: look.snapshot(), servers: book?.snapshot() ?? [], friends: friends?.snapshot() ?? null, asking: requests?.snapshot() ?? [], hosting: hosting?.snapshot() ?? null, backup: backups ? { at: Number.isSafeInteger(account?.backedUp) ? account.backedUp : null } : null });
   function onServerNews(kind, value) {
     if (kind === 'friend') return requests?.receive(value);
     if (kind === 'server' || kind === 'removed') requests?.watch(value);
@@ -259,7 +272,7 @@ export async function createApp({ port = 0, version = '0.0.0', desktop = null, v
     try {
       if (await backups?.finish()) look = await openLook();
       const stored = await vault.open();
-      account = readAccount(stored ?? { format: 1, secrets: newSecrets(), servers: [] });
+      account = readAccount(stored ?? { format: 1, secrets: newSecrets(), servers: [], news: newcomer(version) });
       profile = createProfile(account.profile);
       // The keys are saved before any server learns them. Otherwise a crash could lock you out of it.
       if (!stored) await vault.save(account);
@@ -424,10 +437,11 @@ export async function createApp({ port = 0, version = '0.0.0', desktop = null, v
     'screen/leave'() { withVoice().unwatch(); return {}; },
     /** For those who look after a server: ends the screen of a member. */
     'screen/end': ({ server, member }) => tell(server, 'screen.stop', { member: id(member) }),
-    /** How loud you hear someone, in percent. Above 200, it counts only while the setting `louder` is on. */
-    'voice/volume'({ server, member, volume }) {
-      if (!isBetween(volume, 0, 400)) throw new RequestError('This volume isn’t possible.');
-      place(server).setVolume(id(member), volume);
+    /** How loud you hear someone, in percent. Above 200, it counts only while the setting `louder` is on. With `screen`, it's for the sound of their screen. */
+    'voice/volume'({ server, member, volume, screen }) {
+      const isScreen = screen === true;
+      if (!isBetween(volume, 0, isScreen ? 200 : 400)) throw new RequestError('This volume isn’t possible.');
+      place(server).setVolume(id(member), volume, { isScreen });
       return {};
     },
     // ---- Calls with a friend ----
@@ -630,6 +644,14 @@ export async function createApp({ port = 0, version = '0.0.0', desktop = null, v
     'update/look': async () => ({ version: await withUpdates().look() }),
     /** Answers when CaelisLux is about to end, or when that didn't work. */
     'update/install': async () => { await withUpdates().install(); return {}; },
+    /** You've seen what's new in this version, or have read a message to everyone. */
+    async 'news/seen'({ message }) {
+      if (message === undefined) account.news.version = version;
+      else if (messages.some(({ id: sent }) => sent === message)) account.news.message = Math.max(account.news.message ?? 0, message);
+      tellPage('news', news());
+      await save();
+      return {};
+    },
     /** A website whose links open without a question, or no longer. The page only gives names that siteOf() in public/links.mjs allows. */
     async 'site/trust'({ site, on }) {
       if (!isSite(site)) throw new RequestError('This website can’t be trusted.');

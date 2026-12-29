@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A message to everyone</title>
+    <link rel="icon" href="/icon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/lux.css" />
+    <link rel="stylesheet" href="/editor.css" />
+    <script type="module" src="/editor.mjs"></script>
+  </head>
+  <body>
+    <!-- symbols -->
+    <main class="writer">
+      <section class="writer-side">
+        <h1>A message to everyone</h1>
+        <p id="about" class="setting-summary"></p>
+        <fieldset class="kinds"><legend>What is it?</legend>
+          <label><input type="radio" name="kind" value="news" checked /><span><b>News</b>Waits in the corner until people read it.</span></label>
+          <label><input type="radio" name="kind" value="party" /><span><b>Good news</b>The same, with confetti.</span></label>
+          <label><input type="radio" name="kind" value="warning" /><span><b>Please read</b>Opens by itself. Only for what matters.</span></label>
+        </fieldset>
+        <label for="title">Title</label>
+        <input id="title" type="text" placeholder="Game night on Saturday" autocomplete="off" />
+        <label for="text">Message</label>
+        <div id="tools" class="writer-tools" role="toolbar" aria-label="Formatting"></div>
+        <textarea id="text" rows="13" placeholder="Hi everyone!"></textarea>
+        <p id="count" class="field-help"></p>
+        <label for="days">Show it for</label>
+        <select id="days"></select>
+        <p class="field-help">After that, nobody sees it any more, also not those who haven’t opened CaelisLux until then.</p>
+        <p id="result" class="writer-result" role="status"></p>
+        <button id="send" class="button button-primary" type="button">Send to everyone</button>
+        <section id="sent" class="writer-sent" hidden><h2>Out there now</h2><ul id="sent-list"></ul></section>
+      </section>
+      <section class="writer-view" aria-label="Preview"><p class="writer-hint">This is what everyone sees</p><div id="preview" class="lux-dialog"></div></section>
+    </main>
+  </body>
+</html>

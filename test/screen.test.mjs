@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createScreens as createAppScreens } from '../app/lib/screens.mjs';
-import { createPace, createStrength, fitSize } from '../app/public/screen-parts.mjs';
+import { createHold, createPace, createStrength, fitSize } from '../app/public/screen-parts.mjs';
 import { choice, mayCapture } from '../desktop/policy.mjs';
 import { connectWebSocket } from '../node/websocket.mjs';
 import { createScreens } from '../server/lib/screens.mjs';
@@ -367,6 +367,29 @@ test('how good a picture is: as good as the line can take, and voices still get 
   const weak = createPace({ height: 720, rate: 15 });
   assert.ok(part(onLine(weak, () => 0.4e6).slice(40), 0.95) < 500);
   assert.equal(weak.now.rate, 15);
+});
+
+test('the pictures wait as long as the sound does', () => {
+  const hold = createHold();
+  assert.equal(hold.now, 40); // without sound, only for a moment
+  hold.hear(280, 1000);
+  assert.equal(hold.now, 280); // it has just begun
+  hold.hear(340, 1250);
+  assert.equal(hold.now, 300); // small differences bit by bit
+  hold.hear(340, 1500);
+  hold.hear(340, 1750);
+  assert.equal(hold.now, 340);
+  hold.hear(700, 2000);
+  assert.equal(hold.now, 700); // after a gap, at once
+  hold.hear(90_000, 2250); // whatever someone sends as the time
+  assert.equal(hold.now, 1500);
+  hold.hear(-90_000, 2500);
+  assert.equal(hold.now, 40);
+  hold.hear(300, 2750);
+  hold.look(7000);
+  assert.equal(hold.now, 300);
+  for (let ms = 7800; ms < 16_000; ms += 500) hold.look(ms); // the sound has stopped
+  assert.equal(hold.now, 40);
 });
 
 test('most of the others are late: less for everyone, and not twice for the same reason', () => {

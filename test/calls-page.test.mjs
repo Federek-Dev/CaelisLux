@@ -256,7 +256,8 @@ pageTest('showing a screen in a call, and the volume of your friend', async (t) 
   await tom.click('.voice-where');
   await tom.until(() => document.querySelector('#voice-stage .screen-stage')?.checkVisibility(), 'the large picture');
 
-  // The volume stays for the next call.
+  // The volumes stay for the next call, one for the voice and one for the screen.
+  await tom.run(() => { const range = document.querySelector('.stage-volume input'); range.value = 160; range.dispatchEvent(new Event('input')); });
   await tom.click('.friend-item', { right: true });
   await tom.see('Volume');
   await tom.run(() => { const range = document.querySelector('#menu .volume input'); range.value = 150; for (const kind of ['input', 'change']) range.dispatchEvent(new Event(kind, { bubbles: true })); });
@@ -268,4 +269,10 @@ pageTest('showing a screen in a call, and the volume of your friend', async (t) 
   await Promise.all([mira, tom].map(inCall));
   await tom.click('.friend-item', { right: true });
   await tom.see('150%');
+  await tom.key('Escape');
+  await mira.click('#voice-foot .button-secondary, #voice-foot .button:not(.call-decline):not([hidden])');
+  await mira.click('Rocket Game');
+  await mira.click('Share');
+  await tom.click('Mira’s screen, watch');
+  await tom.until(() => document.querySelector('.stage-volume output')?.textContent === '160%', 'the volume of her screen');
 });

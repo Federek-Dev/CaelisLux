@@ -1,3 +1,82 @@
+const STILL = 4; // pixels that the hand may move in a click
+const KEYS = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
+
+/**
+ * A box on top of the page that can be moved with the mouse, a finger or the arrow keys. Its place is { x, y }, each from 0 to
+ * 1 of the room that is left, so it's always inside the window, whatever size that gets. The style sheet turns `--x` and `--y`
+ * into a place, and has `--edge` and `--top` for what stays free around it. `onMoved` gets the new place when it's let go.
+ * Gives a function that puts it somewhere. With null, it goes back to where the style sheet has it.
+ */
+export function makeMovable(node, onMoved) {
+  let held = null; // { id, x, y, left, top, moving, before } while the button is down
+  let place = null;
+  let isNew = false; // the arrow keys have moved it
+
+  function put(next) {
+    place = next;
+    node.classList.toggle('placed', Boolean(place));
+    for (const name of ['x', 'y']) node.style.setProperty(`--${name}`, place?.[name] ?? 0);
+  }
+  function moveTo(left, top) {
+    const { width, height } = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    const [edge, above] = ['--edge', '--top'].map((name) => parseFloat(style.getPropertyValue(name)));
+    const share = (at, room) => (room > 0 ? Math.min(1, Math.max(0, at / room)) : 0);
+    put({ x: share(left - edge, innerWidth - width - 2 * edge), y: share(top - above, innerHeight - height - above - edge) });
+  }
+  function letGo() {
+    held = null;
+    node.classList.remove('moving');
+  }
+
+  node.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.target.closest('button, input')) return;
+    const { left, top } = node.getBoundingClientRect();
+    held = { id: event.pointerId, x: event.clientX, y: event.clientY, left, top, moving: false, before: place };
+  });
+  document.addEventListener('pointermove', (event) => {
+    if (held?.id !== event.pointerId) return;
+    if (!event.buttons || !node.checkVisibility()) return letGo();
+    const [across, down] = [event.clientX - held.x, event.clientY - held.y];
+    if (!held.moving && Math.hypot(across, down) <= STILL) return;
+    if (!held.moving) {
+      held.moving = true;
+      node.classList.add('moving');
+      node.setPointerCapture(event.pointerId);
+    }
+    moveTo(held.left + across, held.top + down);
+  });
+  document.addEventListener('pointerup', (event) => {
+    if (held?.id !== event.pointerId) return;
+    const { moving } = held;
+    letGo();
+    if (!moving) return;
+    // The browser counts this as a click.
+    const swallow = (click) => { click.preventDefault(); click.stopPropagation(); };
+    node.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => node.removeEventListener('click', swallow, { capture: true }));
+    onMoved(place);
+  });
+  document.addEventListener('pointercancel', (event) => { if (held?.id === event.pointerId) letGo(); });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !held?.moving) return;
+    event.preventDefault();
+    event.stopPropagation();
+    put(held.before);
+    letGo();
+  }, true);
+  node.addEventListener('keydown', (event) => {
+    const step = KEYS[event.key];
+    if (!step || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const { left, top } = node.getBoundingClientRect();
+    moveTo(left + step[0], top + step[1]);
+    isNew = true;
+  });
+  node.addEventListener('keyup', () => { if (isNew) onMoved(place); isNew = false; });
+  return (next) => { if (!held && !isNew) put(next); };
+}
+
 /**
  * Moving the rows of a list with the mouse. Everything that can be moved this way also needs a way without it.
  *

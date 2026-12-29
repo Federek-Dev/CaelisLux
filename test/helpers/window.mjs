@@ -16,7 +16,7 @@ const DIST = path.join(HERE, '..', '..', 'node_modules', 'electron');
 const EXECUTABLE = existsSync(path.join(DIST, 'path.txt')) ? path.join(DIST, 'dist', readFileSync(path.join(DIST, 'path.txt'), 'utf8')) : null;
 /** False, or why tests with a window can't run here. */
 export const NO_WINDOW = EXECUTABLE && existsSync(EXECUTABLE) ? false : 'Electron isn’t here yet. “Build installer.cmd” gets it.';
-const LIMIT = 10_000;
+const LIMIT = 30_000; // ms. Only for what never happens, see until() in world.mjs
 
 /** What the stand-in for a microphone hears: a voice for a second, then someone types for a second. */
 function makeSpeech() {
@@ -87,6 +87,7 @@ export async function startWindows() {
 function helpers() {
   // Whatever the page copies stays here, so the clipboard of this computer isn't touched.
   navigator.clipboard.writeText = async (text) => { window.copied = text; };
+  navigator.clipboard.write = async ([item]) => { window.copied = await item.getType('image/png'); };
   const tidy = (text) => text.replace(/\s+/g, ' ').trim();
   const isVisible = (node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && node.getClientRects().length > 0;
   const USABLE = 'button, a[href], input, textarea, select, summary, label, [role="tab"], [role="switch"], [role="menuitem"], [role="slider"], [role="separator"]';

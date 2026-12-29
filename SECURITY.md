@@ -205,7 +205,7 @@ Someone in a voice channel can show the others a window or a whole screen. The s
 **It never starts by itself.** You choose a window or a screen, and that takes a click every time. The app then shows that you're sharing, wherever you are in it, and so does the icon beside the clock. It ends when you stop it, leave the channel, close that window, or quit. After a lost connection, it goes on only as long as the talk does.
 
 - A whole screen shows everything on it, also messages that pop up. With a window, the others see only that window.
-- The sound of your PC is only sent if you switch that on. Then it's everything you hear, of all programs, except for CaelisLux itself.
+- The sound of your PC is only sent if you switch that on. Then it's everything you hear, of all programs, except for CaelisLux itself. You can switch it off and on while you share. While it's off, silence takes its place on your PC, before anything is packed or sent, much like a muted microphone.
 - The list of windows with their small pictures is made when you open it, and is gone when you close it. It never leaves your PC.
 - The part of the app that can capture a screen isn't the page. The page gets only what you've just chosen from this list, only while you're in a voice channel, and only after a click.
 
@@ -295,7 +295,7 @@ On servers, "Look offline" is a courtesy between people. For your friends, your 
 
 The desktop app can update itself. Everything about it is on GitHub, in the releases of CaelisLux.
 
-- **What GitHub learns:** the app asks for the list of versions shortly after its start, and then twice a day. As with every website, GitHub sees your IP address. The question is the same for everyone and doesn't say who you are or which version you have. "Look for updates" in the settings switches it off.
+- **What GitHub learns:** the app asks for the list of versions shortly after its start, and then every three hours. As with every website, GitHub sees your IP address. The question is the same for everyone and doesn't say who you are or which version you have. "Look for updates" in the settings switches it off.
 - **Every update is signed.** The list names the newest version, with the size and the SHA-256 of its setup file, and carries a signature (Ed25519). The app has the public key and ignores any list without the right signature. The private key isn't on GitHub, and it's encrypted with a password. So someone who takes over the GitHub account, or sits between you and GitHub, still can't give you a program of their own. All they could do is hide that there is an update.
 - **The setup file is checked twice:** after the download, and once more right before it starts. If a single byte is different, it's deleted.
 - **Only forward:** a list with an older version changes nothing, even if its signature is right. So nobody can bring you back to a version with a known mistake.
@@ -303,6 +303,16 @@ The desktop app can update itself. Everything about it is on GitHub, in the rele
 - **You decide.** At first, nothing is downloaded before you click "Update now". With "Update automatically", CaelisLux downloads new versions by itself and installs them when you quit, or when you click "Restart now". Neither begins while you're in a call or a voice channel.
 - The page can only say "install the update". It can't choose a file or an address.
 - The browser version and trials with another account file never look for updates.
+
+### Messages from us
+
+The people who make CaelisLux can send a message to everyone, for example to warn about something. The messages stand in the signed list of versions.
+
+- **Only with the key:** the signature covers them too. Without the private key, nobody can write one, not even someone who takes over the GitHub account. No server and no friend can make a message look like one of ours.
+- **The same for everyone:** the app only reads the list, as it does anyway. We can't write to single people, and we don't learn who has read a message. What you've read is kept in your account file.
+- **Only text:** a message can have headings, lists and links, but no pictures and no code. Nothing in it is loaded, and links ask you first, as in chats.
+- We never ask for your keys, a backup or a password in a message.
+- With "Look for updates" switched off, no messages come either.
 
 If you own a server on Linux, the same list tells your app when there is a newer version for it. The app only shows that. It never changes the server.
 

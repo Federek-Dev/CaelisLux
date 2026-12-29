@@ -51,10 +51,9 @@ export function createCard() {
       paintDesign(node, person);
       const address = person.bannerUrl ?? (person.banner ? mediaUrl(person.server, person.banner) : null);
       banner.classList.toggle('has-picture', Boolean(address));
-      const picture = banner.firstChild;
-      if (!address) picture?.remove();
-      else if (!picture) banner.append(Object.assign(el('img'), { alt: '', draggable: false, src: address }));
-      else if (picture.getAttribute('src') !== address) picture.src = address;
+      // Always a new element. The one from before would show the last person's banner until this one is there.
+      if (!address) banner.replaceChildren();
+      else if (banner.firstChild?.getAttribute('src') !== address) banner.replaceChildren(Object.assign(el('img'), { alt: '', draggable: false, src: address }));
       paintFace(face, person);
       face.classList.toggle('online', person.online === true);
       setText(name, person.name);

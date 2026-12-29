@@ -118,6 +118,13 @@ function updateNotice({ update, auto, hosting, installUpdate, openRelease }) {
     actions: state === 'starting' ? [] : [{ label: ready ? 'Restart now' : 'Update now', main: true, run: async () => { await installUpdate(); } }, { label: 'What’s new', run() { openRelease(version); } }] };
 }
 
+/** Messages to everyone from the people who make CaelisLux, one after the other. */
+function newsNotices({ news }) {
+  const [message] = news?.unread() ?? [];
+  if (!message) return [];
+  return [{ id: `news-${message.id}`, symbol: message.kind === 'warning' ? 'info' : message.kind === 'party' ? 'star' : 'bell', title: message.title, text: 'A message from the people who make CaelisLux.', actions: [{ label: 'Read it', main: true, run() { news.read(message); } }] }];
+}
+
 /** Your own servers on Linux, whose setup file you have to run yourself. The one on this PC comes with the app. */
 function serverUpdateNotices({ servers, update, isNewer, openServerRelease }) {
   const newest = update?.()?.server;
@@ -172,6 +179,6 @@ export function createWarnings(page, now = Date.now) {
     const mailbox = mailboxWarning(page);
     const covered = mailbox?.id === 'mailbox-server' ? page.chats().mailbox.server : null;
     const connections = offline ? [offline] : now() < restUntil ? [] : [torWarning(page), mailbox?.id === 'mailbox-server' ? mailbox : null, awayWarning(page, covered)];
-    return [savingWarning(page), chatsWarning(page), hostWarning(page), ...serverWarnings(page), mailbox?.id === 'mailbox-server' ? null : mailbox, ...connections, driveWarning(page), ...applicantNotices(page), updateNotice(page), ...serverUpdateNotices(page)].filter(Boolean);
+    return [savingWarning(page), chatsWarning(page), hostWarning(page), ...serverWarnings(page), mailbox?.id === 'mailbox-server' ? null : mailbox, ...connections, driveWarning(page), ...applicantNotices(page), ...newsNotices(page), updateNotice(page), ...serverUpdateNotices(page)].filter(Boolean);
   };
 }

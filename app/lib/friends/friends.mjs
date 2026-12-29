@@ -185,10 +185,11 @@ export function createFriends({ account, save, onEvent, app, profile, folder, to
     low = isLow(usage.free);
     told = usage.free;
     const status = tor?.status() ?? { state: 'failed', progress: 0, problem: 'This copy of CaelisLux comes without Tor, and private chats need it.' };
+    const volumesOf = (which) => Object.fromEntries(list.filter(({ entry }) => entry[which] !== undefined).map(({ id, entry }) => [id, entry[which]]));
     return { id: 'friends', name: 'Friends', state: 'online', you: ME, problem, former: [],
       members: [{ ...ownFace(), id: ME, name: profile.name || 'You', role: 'member', online: true }, ...all.map(memberOf)],
       channels: store ? all.map(channelOf) : [],
-      volumes: Object.fromEntries(list.filter(({ entry }) => entry.volume !== undefined).map(({ id, entry }) => [id, entry.volume])),
+      volumes: volumesOf('volume'), screenVolumes: volumesOf('screenVolume'),
       friends: list.map(({ id, entry, device, trouble, current }) => ({ id, calls: current ? current.calls : null, statuses: !current || current.status !== null, edits: entry.edits !== false, checked: entry.checked === true, wordsAway: entry.wordsAway === true, trouble, waiting: store.waiting(id), held: store.heldCount(id), places: Array.isArray(entry.places) ? entry.places : [], mailbox: mailboxes.has(links.get(id)),
         words: safetyWords(fromBase64Url(device.friendship, 32), own.address, device.address) })), // not from the entry: it may just be losing its keys
       // Whoever looks offline doesn't want to be reached, so then Tor is all it takes.
@@ -1156,11 +1157,12 @@ export function createFriends({ account, save, onEvent, app, profile, folder, to
       tell('message', id, { message: shown(id, message) });
       changed();
     },
-    /** How loud you hear a friend in calls, in percent. */
-    setVolume(id, volume) {
+    /** How loud you hear a friend in calls, or the sound of their screen, in percent. */
+    setVolume(id, volume, { isScreen = false } = {}) {
       const { entry } = find(id);
-      if (volume === 100) delete entry.volume;
-      else entry.volume = volume;
+      const which = isScreen ? 'screenVolume' : 'volume';
+      if (volume === 100) delete entry[which];
+      else entry[which] = volume;
       saveSoon();
       changed();
     },

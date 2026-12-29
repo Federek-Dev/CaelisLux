@@ -13,6 +13,7 @@ import { createFriendsPage, describeDelivery, describeEnd, explainEnd, friendOf,
 import { createHomePage } from './home.mjs';
 import { createHostingPage } from './hosting.mjs';
 import { onlyInvite, plainInvites } from './invites.mjs';
+import { createNews } from './news.mjs';
 import { createNotices } from './notices.mjs';
 import { createWarnings } from './warnings.mjs';
 import { describeSize } from '/shared/files.mjs';
@@ -21,7 +22,7 @@ import { createMessageView } from './messages.mjs';
 import { describeMute, isMuted } from './muting.mjs';
 import { fullName, roleColor, sharesName, showNumber } from './names.mjs';
 import { ROLES, createPersonPanel, personActions } from './people.mjs';
-import { accentOf, inkOn, mediaUrl, paintFace, readable, setMediaRoot } from './pictures.mjs';
+import { accentOf, copyPicture, inkOn, mediaUrl, paintFace, readable, setMediaRoot } from './pictures.mjs';
 import { createPlacePanel } from './place-panel.mjs';
 import { createProfile } from './profile.mjs';
 import { isAdmin, isListed, may } from './rights.mjs';
@@ -46,7 +47,7 @@ import { createVoiceSettings } from './voice-settings.mjs';
 
 /** The page: which server and channel you look at, and everything around the messages. */
 
-const app = { shortcuts: {}, trusted: [], version: '', sounds: true, typing: true, clean: true, requests: true, mailboxHint: false, backupHint: false, backup: null, background: false, updates: true, autoUpdate: false, update: null, unsaved: null, profile: null, problem: null };
+const app = { shortcuts: {}, trusted: [], version: '', sounds: true, typing: true, clean: true, requests: true, mailboxHint: false, backupHint: false, backup: null, background: false, updates: true, autoUpdate: false, update: null, news: { version: null, message: null, messages: [] }, unsaved: null, profile: null, problem: null };
 const servers = new Map();
 let chats = null; // your friends and the chats with them. For the page, it's like a server whose channels are the friends
 let hosting = null; // the server on this PC, see lib/hosting.mjs. Null where there can't be one
@@ -162,6 +163,7 @@ function messageActions(message, node, clickedPicture) {
     ...online && !friend?.ended && canWrite() ? [{ icon: 'reply', label: 'Reply', action: () => composer.reply(message) }] : [],
     ...canEdit(message) ? [{ icon: 'edit', label: 'Edit', action: () => composer.edit(message) }] : [],
     ...message.text ? [{ icon: 'copy', label: selection ? 'Copy selection' : onlyInvite(message.text) ? 'Copy invite link' : 'Copy text', action: () => { navigator.clipboard.writeText(selection || message.text).then(() => say('Copied.'), () => complain('Copying didn’t work.')); } }] : [],
+    ...pictures.length === 1 ? [{ icon: 'image', label: 'Copy picture', action: () => { copyPicture(fileUrl(pictures[0])).then(() => say('Copied.'), () => complain('Copying didn’t work. Try again.')); } }] : [],
     ...pictures.length ? [{ icon: 'download', label: pictures.length > 1 ? `Save all ${pictures.length} pictures` : 'Save picture', action: () => { void savePictures(pictures); } }] : [],
     ...online && (own || friend || isAdmin(current) || here.moderates) ? [{ icon: 'trash', label: 'Delete', danger: true, action: () => confirmDialog(own ? 'Delete your message?' : `Delete this message by ${person(message.from).label}?`,
       howFar, 'Delete', remove, el('p', 'dialog-quote', shorten(plainInvites(message.text), 200) || message.files.map(({ name }) => name).join(', '))) }] : [],
@@ -193,12 +195,13 @@ const renderWords = createWordsNote({ differ: friends.wordsDiffer });
 const isNew = () => !servers.size && !chats?.channels.length && !app.problem;
 const backup = createBackupPage({ app, servers, isNew });
 const home = createHomePage({ app, chats: () => chats, servers, friends, backup });
-const notices = createNotices(createWarnings({ chats: () => chats, servers, unsaved: () => app.unsaved, online: () => navigator.onLine, size: describeSize,
+const news = createNews({ app, openLink: (href) => trusted.open(href), openRelease, isBusy: () => voice.server !== null, onChange: () => notices.render() });
+const notices = createNotices(createWarnings({ news, chats: () => chats, servers, unsaved: () => app.unsaved, online: () => navigator.onLine, size: describeSize,
   retryServers: (ids) => Promise.all(ids.map((id) => ask('retry', { server: id }))), retryTor: () => ask('friends/tor/retry'), retryMailbox: () => ask('friends/mailbox/retry'),
   saveAccount: () => ask('account/save'), chooseMailbox: friends.chooseMailbox, offerMailboxes: mailboxesDialog, openSettings: (category) => settings.open(category),
   isMuted, isListed, applicants: (entry) => serverPanel.open(entry, 'joining'), hosting: () => hosting, startServer: () => ask('host/start'), manageServer: () => host.manage(),
   update: () => app.update, auto: () => app.autoUpdate, isNewer, installUpdate, lookForUpdate, openRelease, openServerRelease }));
-const updates = createUpdatesPage({ app });
+const updates = createUpdatesPage({ app, news });
 /** Your name on one server. With `username`, the window begins there. */
 const rename = (entry, { username = false } = {}) => serverPanel.open(entry, 'yours', username ? 'username' : 'name');
 const themes = createThemes({ repaint: () => view.refresh() });
@@ -846,8 +849,8 @@ const events = {
     render();
   },
   state(state) {
-    const { version, status, sounds, typing, clean, requests, mailboxHint, backupHint, backup: lastBackup, background, unsaved, updates: looks, autoUpdate, update, profile: saved, problem } = state;
-    Object.assign(app, { version, status, sounds, typing, clean, requests, mailboxHint, backupHint, backup: lastBackup, background, unsaved, updates: looks, autoUpdate, update, profile: saved, problem });
+    const { version, status, sounds, typing, clean, requests, mailboxHint, backupHint, backup: lastBackup, background, unsaved, updates: looks, autoUpdate, update, news: sent, profile: saved, problem } = state;
+    Object.assign(app, { version, status, sounds, typing, clean, requests, mailboxHint, backupHint, backup: lastBackup, background, unsaved, updates: looks, autoUpdate, update, news: sent, profile: saved, problem });
     app.voice = state.voice;
     app.shortcuts = state.shortcuts;
     app.trusted = state.trusted;
@@ -868,7 +871,7 @@ const events = {
     opened = loading = null;
     if (state.ready) {
       selectServer(selected ?? firstPlace());
-      hideSplash();
+      void hideSplash().then(news.welcome); // over the animation, a window would look like a mistake
       backup.welcome();
     }
   },
@@ -937,6 +940,13 @@ const events = {
     if (selected === null) renderLobby();
     render();
     host.changed();
+  },
+  /** What you've seen, and messages to everyone. */
+  news(now) {
+    app.news = now;
+    news.arrived();
+    updates.render();
+    notices.render();
   },
   /** A newer version, and how far its download is. */
   update(news) {
@@ -1224,14 +1234,18 @@ document.addEventListener('visibilitychange', () => { void markRead(); });
 // ---- Start ----
 
 const startedAt = performance.now();
+let splashGone = null;
+/** Gives a promise for the moment when it's gone. */
 function hideSplash() {
   const splash = $('splash');
-  if (splash.hidden) return;
   // The short animation plays once to its end.
-  setTimeout(() => {
-    splash.classList.add('splash-done');
-    setTimeout(() => { splash.hidden = true; }, 400);
-  }, Math.max(0, 1600 - (performance.now() - startedAt)));
+  splashGone ??= new Promise((resolve) => {
+    setTimeout(() => {
+      splash.classList.add('splash-done');
+      setTimeout(() => { splash.hidden = true; resolve(); }, 400);
+    }, Math.max(0, 1600 - (performance.now() - startedAt)));
+  });
+  return splashGone;
 }
 $('splash').addEventListener('click', () => { $('splash').hidden = true; });
 

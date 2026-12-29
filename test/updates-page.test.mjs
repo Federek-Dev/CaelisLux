@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { createApp } from '../app/server.mjs';
 import { createVault } from '../app/lib/vault.mjs';
+import { startEditor } from '../tools/news.mjs';
 import { fakeReleases } from './helpers/releases.mjs';
 import { NO_WINDOW, startWindows } from './helpers/window.mjs';
 import { afterwards, temporaryFolder, until } from './helpers/world.mjs';
@@ -80,6 +81,155 @@ pageTest('the settings: what is new, looking now, and updating automatically', a
   await app.close();
   await app.finishUpdate();
   assert.deepEqual(started, [false]);
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+const YESTERDAY = Date.now() - DAY;
+const message = (id, more = {}) => ({ id: YESTERDAY + id, kind: 'news', title: `Message ${id}`, text: 'Hello!', until: Date.now() + DAY, ...more });
+/** An account that has been used with an older version. */
+async function usedVault(news) {
+  const vault = createVault();
+  const app = await createApp({ version: '1.0.0', vault });
+  await app.opened;
+  await app.close();
+  const account = await vault.open();
+  await vault.save({ ...account, news });
+  return vault;
+}
+
+pageTest('what is new after an update is shown once, and never to someone new', async (t) => {
+  const vault = await usedVault(undefined); // 1.0.0 doesn't write it down
+  const { page } = await installed(t, { app: '1.2.3', vault });
+  await page.until(() => document.querySelector('#news-panel').open, 'the window');
+  assert.equal(await page.run(() => document.querySelector('#splash').hidden), true, 'after the animation at the start');
+  await page.see('Move the small screen.');
+  assert.deepEqual(await page.run(() => [...document.querySelector('.news-heading').children].map((node) => node.textContent)), ['What’s new', 'CaelisLux 1.2.3']);
+  await page.see('All versions');
+  await picture(page, 'news-update');
+  assert.deepEqual(await page.flaws(), []);
+  for (const [width, height] of [[780, 620], [420, 640]]) {
+    await page.size(width, height);
+    assert.deepEqual(await page.flaws(), []);
+    await picture(page, `news-update-${width}`);
+  }
+  await page.size(1280, 800);
+  assert.equal(typeof (await vault.open()).news?.version, 'undefined', 'not before it’s closed');
+  await page.click('Got it');
+  await until(async () => (await vault.open()).news?.version === '1.2.3');
+  assert.equal(await page.run(() => document.querySelector('#news-panel').open), false);
+  await page.run(() => location.reload());
+  await page.see('Make yourself at home.');
+  assert.equal(await page.run(() => document.querySelector('#news-panel').open), false);
+  await openUpdates(page);
+  await page.click('#news-versions');
+  await page.see('Move the small screen.');
+  await page.key('Escape');
+  assert.deepEqual(await page.run(() => ['#news-panel', '#settings-panel'].map((id) => document.querySelector(id).open)), [false, true]);
+  const { page: fresh } = await installed(t);
+  await fresh.see('Make yourself at home.');
+  assert.equal(await fresh.run(() => document.querySelector('#news-panel').open), false);
+});
+
+pageTest('messages to everyone wait in the corner, and an important one opens by itself', async (t) => {
+  const text = '# A big evening\nOn **Saturday** at *8 pm* we ==play together==. ~~Friday~~\n\n1. Open `Friends`\n2. Read [the page](https://example.org/a_b)\n\n> Bring a friend\n> or two\n\n---\n- <img src=x onerror=alert(1)>\n- 2 * 3 * 4 = 24 \\*really\\*\n- [bad](javascript:alert(1)) https://example.org/x==y==.';
+  const seen = { version: '1.2.3', message: message(0).id };
+  const vault = await usedVault(seen);
+  const { page, github } = await installed(t, { app: '1.2.3', vault, first: 50, news: [message(3, { kind: 'party', title: 'Game night on Saturday', text }), message(2), message(-5, { title: 'An old one' }), { id: 'x' }] });
+  await page.see('Message 2');
+  await page.see('A message from the people who make CaelisLux.');
+  await picture(page, 'news-card');
+  assert.equal(await page.run(() => document.querySelectorAll('#notices > li').length), 1, 'one after the other');
+  await page.click('Read it');
+  await page.see('Hello!');
+  await page.click('Got it');
+  await page.see('Game night on Saturday');
+  await until(async () => (await vault.open()).news.message === message(2).id);
+  await page.click('Read it');
+  await page.see('A big evening');
+  await picture(page, 'news-party');
+  assert.deepEqual(await page.flaws(), []);
+  assert.deepEqual(await page.run(() => { const node = document.querySelector('.rich-text'); return [[...node.children].map(({ tagName }) => tagName).join(' '), ...['strong', 'em', 'mark', 's', 'code', 'ol', 'blockquote', 'ul'].map((name) => node.querySelector(name).textContent), node.querySelectorAll('img, script').length]; }),
+    ['H3 P OL BLOCKQUOTE HR UL', 'Saturday', '8 pm', 'play together', 'Friday', 'Friends', 'Open FriendsRead the page', 'Bring a friendor two', '<img src=x onerror=alert(1)>2 * 3 * 4 = 24 *really*[bad](javascript:alert(1)) https://example.org/x==y==.', 0]);
+  assert.deepEqual(await page.run(() => [...document.querySelectorAll('.rich-text a')].map((link) => [link.textContent, link.title, link.hasAttribute('href')])), [['the page', 'https://example.org/a_b', false], ['https://example.org/x==y==', 'https://example.org/x==y==', false]]);
+  await page.click('.rich-text ol a'); // the question comes first, like in messages
+  await page.see('example.org/a_b');
+  await page.key('Escape');
+  await page.click('Got it');
+  await until(async () => (await page.run(() => document.querySelectorAll('#notices > li').length)) === 0);
+  await openUpdates(page);
+  await page.see('Game night on Saturday');
+  // Later, one that people should read soon.
+  github.files.set(github.list, github.signed({ ...github.makeList(), news: [message(9, { kind: 'warning', title: 'Please update this week', text: 'It’s important.' })] }));
+  await page.click('Look now');
+  await page.see('Please update this week');
+  assert.equal(await page.run(() => document.querySelector('#news-panel').open), false, 'not over another window');
+  await page.click('#news-last');
+  await page.see('It’s important.');
+  await picture(page, 'news-warning');
+  await page.click('Got it');
+  await page.key('Escape');
+  github.files.set(github.list, github.signed({ ...github.makeList(), news: [message(12, { kind: 'warning', title: 'One more thing' })] }));
+  await page.run(async () => { await (await import('/api.mjs')).ask('update/look'); });
+  await page.until(() => document.querySelector('#news-panel').open, 'the window by itself');
+  await page.see('One more thing');
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.ok(await page.run(() => document.querySelector('#news-panel .news-title')), 'it stays');
+  await page.key('Escape');
+  await until(async () => (await vault.open()).news.message === message(12).id);
+});
+
+pageTest('someone new doesn’t get what was sent before', async (t) => {
+  const { page } = await installed(t, { app: '1.2.3', news: [message(1, { kind: 'warning' })] });
+  await openUpdates(page);
+  await page.click('Look now');
+  await page.see('You have the newest version.');
+  await page.see('Message 1'); // they can still read it
+  await page.key('Escape');
+  assert.deepEqual(await page.run(() => [document.querySelector('#news-panel').open, document.querySelectorAll('#notices > li').length]), [false, 0]);
+});
+
+pageTest('writing a message to everyone, with the window as everyone will see it', async (t) => {
+  const kept = [];
+  const out = message(1, { title: 'An earlier one' });
+  const editor = await startEditor({ news: [out], version: '1.0.1', draft: { kind: 'party', title: 'Half', text: '', days: 7 }, keep: (draft) => kept.push(draft) });
+  t.after(() => editor.close());
+  const { origin } = new URL(editor.url);
+  for (const [address, options, status] of [['/state', {}, 403], ['/state', { headers: { 'X-Key': 'x' } }, 403], ['/news.mjs', {}, 404], ['/../package.json', {}, 404], ['/', {}, 200]]) assert.equal((await fetch(origin + address, options)).status, status, address);
+  const page = await windows.open(editor.url, { width: 1280, height: 900 });
+  afterwards(t, async () => { await page.close(); assert.deepEqual(page.errors, []); });
+  await page.until(() => document.querySelector('.news-card'), 'the preview');
+  assert.deepEqual(await page.run(() => [document.querySelector('#title').value, document.querySelector('.news-card').dataset.kind, document.querySelector('#days').value]), ['Half', 'party', '7']);
+  await page.click('Send to everyone');
+  await page.see('The message is empty.');
+  await page.type('#title', 'Game night on Saturday');
+  await page.type('#text', 'We play together.');
+  await page.run(() => { const text = document.querySelector('#text'); text.focus(); text.setSelectionRange(3, 7); });
+  await page.click('B');
+  await page.run(() => { const text = document.querySelector('#text'); text.setSelectionRange(text.value.length, text.value.length); });
+  await page.click('Line');
+  await page.click('• List');
+  await page.until(() => document.querySelector('#text').value === 'We **play** together.\n---\n- ', 'the signs');
+  assert.equal(await page.run(() => document.querySelector('#result').textContent), '', 'the old error is gone');
+  assert.deepEqual(await page.run(() => [document.querySelector('.news-title').textContent, document.querySelector('.rich-text strong').textContent, document.querySelectorAll('.rich-text hr').length]), ['Game night on Saturday', 'play', 1]);
+  assert.deepEqual(await page.flaws(), []);
+  await picture(page, 'news-editor');
+  await until(() => kept.at(-1)?.text.endsWith('- '));
+  await page.click('Send to everyone');
+  await page.see('type your password in the black window');
+  assert.deepEqual(await editor.chosen(), { send: { kind: 'party', title: 'Game night on Saturday', text: 'We **play** together.\n---\n- ', days: 7 } });
+  editor.tell({ problem: 'This password is wrong.' });
+  await page.see('This password is wrong.');
+  assert.equal(await page.run(() => document.querySelector('#title').value), 'Game night on Saturday', 'nothing is lost');
+  await page.click('Send to everyone');
+  await editor.chosen();
+  editor.tell({ done: 'It’s on its way.', news: [message(5, { title: 'Game night' }), out] });
+  await page.see('It’s on its way.');
+  await page.see('Game night (until');
+  await page.click('#sent-list li:last-child button');
+  assert.deepEqual(await editor.chosen(), { remove: out.id });
+  editor.tell({ done: 'It’s taken back.', news: [] });
+  await page.see('It’s taken back.');
+  assert.equal(await page.run(() => document.querySelector('#sent').hidden), true);
 });
 
 pageTest('without a newer version, and where there are no updates at all', async (t) => {

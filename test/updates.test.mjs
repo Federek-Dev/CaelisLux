@@ -22,7 +22,7 @@ const refuses = (promise, words) => assert.rejects(promise, (error) => error ins
 test('the list of versions counts only with the right signature, over exactly these bytes', () => {
   const { signed, makeList, keys, pair } = fakeReleases();
   const good = signed(makeList());
-  assert.deepEqual(readList(good, keys), { app: makeList().app, server: { version: '1.2.4' } });
+  assert.deepEqual(readList(good, keys), { app: makeList().app, server: { version: '1.2.4' }, news: [] });
   const other = generateKeyPairSync('ed25519');
   assert.ok(readList(signed({ ...makeList(), more: 1 }), [other.publicKey.export({ format: 'jwk' }).x, ...keys]), 'one of several keys is enough, and later versions may add something');
   const wrong = (bytes, by = keys) => assert.throws(() => readList(bytes, by), (error) => error instanceof UpdateError && /isn’t genuine/.test(error.message));

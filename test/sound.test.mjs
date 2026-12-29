@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { registerHooks } from 'node:module';
 import { createFilter } from '../app/public/sound-filter.mjs';
-import { BEFORE, FRAME, HOLD, RATE, Voice, createGate, limited, loudness } from '../app/public/sound-parts.mjs';
+import { BEFORE, FRAME, HOLD, RATE, Voice, createGate, createReserve, limited, loudness } from '../app/public/sound-parts.mjs';
 import { makeHum, makeTyping, makeVoice } from './helpers/sounds.mjs';
 
 /** The arithmetic behind voice channels. The way through a real window is in page.test.mjs. */
@@ -246,6 +246,53 @@ test('a voice after a jam: it doesn’t stay behind, and quiet moments help it t
   const heard = new Float32Array(FRAME * 2);
   old.addTo(heard);
   assert.ok(Math.max(...heard) < 0.2);
+});
+
+test('the sound of a screen: enough waits for the line, and it stays together with the pictures', () => {
+  // What is usual at first, then what the line needs, and less again once it has been quiet for a while.
+  const reserve = createReserve();
+  assert.equal(reserve.feed(0, 0), 14);
+  assert.equal(reserve.feed(400, 1000), 22);
+  assert.equal(reserve.feed(5000, 2000), 50);
+  assert.equal(reserve.feed(10, 50_000), 50);
+  assert.equal(reserve.feed(10, 61_000), 50); // the last minute still counts
+  assert.equal(reserve.feed(10, 122_000), 8);
+
+  /** Sound over a line that stands still for `jam` ms every four seconds, played like in sound-worklet.mjs. */
+  const over = (jam, pieces = 1500) => {
+    const [voice, next, needs] = [new Voice({ steady: true }), toneMaker(), createReserve()];
+    const arrivals = Array.from({ length: pieces }, (_, i) => { const at = i * 20; return at % 4000 >= 2000 && at % 4000 < 2000 + jam ? at - at % 4000 + 2000 + jam : at; });
+    const out = new Float32Array(Math.ceil(pieces * 0.02 * RATE / STEP) * STEP);
+    const waits = [];
+    for (let at = 0, i = 0; at < out.length; at += STEP) {
+      const ms = at / RATE * 1000;
+      for (; arrivals[i] <= ms; i++) {
+        const late = arrivals[i] - i * 20;
+        voice.target = needs.feed(late, ms);
+        voice.push(next(), ms / 1000, null, { mark: i * 20, late });
+      }
+      voice.addTo(out.subarray(at, at + STEP));
+      if (voice.playing) waits.push(ms - voice.playing.mark - voice.playing.at);
+    }
+    return { voice, waits, silent: silence(out), later: silence(out.subarray(RATE * 5)) };
+  };
+  const usual = over(250);
+  assert.equal(usual.silent, 0);
+  assert.ok(Math.max(...usual.waits) < 300, `${Math.max(...usual.waits)}`); // what the pictures wait
+  const weak = over(600);
+  assert.ok(weak.silent > 200 && weak.silent < 400, `${weak.silent}`); // once, and as short as possible
+  assert.equal(weak.later, 0);
+  assert.ok(Math.abs(weak.waits.at(-1) - 600) < 60, `${weak.waits.at(-1)}`);
+
+  // Too much waits: it catches up in small steps, also in the middle of music, and both sides do the same.
+  const sides = [new Voice({ steady: true }), new Voice({ steady: true })];
+  const makers = [toneMaker(), toneMaker(0.1)];
+  sides.forEach((side, one) => { side.target = 10; for (let i = 0; i < 40; i++) side.push(makers[one](), 0, 0.5, { mark: i * 20 }); });
+  const outs = sides.map((side, one) => listen(side, Array.from({ length: 1000 }, (_, i) => [i * 20 + 1, makers[one]()]), 20_000));
+  assert.equal(sides[0].waiting, sides[1].waiting);
+  assert.ok(sides[0].waiting <= 15 && sides[0].waiting >= 10, `${sides[0].waiting}`);
+  assert.equal(silence(outs[0]), 0);
+  assert.ok(biggestStep(outs[0]) < TONE_STEP * 2, `${biggestStep(outs[0])}`);
 });
 
 test('a test of the microphone plays everything, and a voice can be louder or silent', () => {

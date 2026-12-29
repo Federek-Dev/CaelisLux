@@ -209,11 +209,11 @@ class ServerLink {
     const me = this.members.get(this.you);
     // Only asked for when the one from your profile can't be used here.
     const needsUsername = me?.username === null && (!this.#book.profile.username || this.#usernameTaken);
-    const { muted = null, typing = true, requests = true, folded = [], volumes = {} } = this.entry;
+    const { muted = null, typing = true, requests = true, folded = [], volumes = {}, screenVolumes = {} } = this.entry;
     const runs = ['owner', 'admin'].includes(me?.role);
     // Whether you can create and change channels here now, and categories where `arranges` says so.
     const manages = this.state === 'online' && (runs || (this.arranges && this.roles.some((role) => role.manages && me?.roles.includes(role.id))));
-    return { only: this.only, converts: this.converts, version: this.version, voice: this.voice, screens: this.screens, upload: this.screenLimit, calls: this.calls, volumes, arranges: this.arranges, leaders: this.leaders, manages, roles: this.roles, categories: this.categories, everywhere: this.everywhere, powers: this.powers, folded, declined: this.declined, edits: this.edits, searches: this.searches, approves: this.approves, approval: this.approval, waiting: runs ? this.waiting : 0, needsUsername, muted, typing, requests, usernames: this.usernames, numbers: this.numbers, statuses: this.statuses, befriends: this.befriends, mailboxes: this.mailboxes, outside: this.entry.addresses.some(this.#book.outside), username: this.entry.username ?? null, trouble: this.trouble, id: this.id, name: this.entry.name, picture: this.picture ?? null, pictures: this.picture !== undefined, hosted: this.entry.hosted === true, deleted: this.entry.deleted === true, state: this.state, reason: this.reason, retryAt: this.retryAt, you: this.you,
+    return { only: this.only, converts: this.converts, version: this.version, voice: this.voice, screens: this.screens, upload: this.screenLimit, calls: this.calls, volumes, screenVolumes, arranges: this.arranges, leaders: this.leaders, manages, roles: this.roles, categories: this.categories, everywhere: this.everywhere, powers: this.powers, folded, declined: this.declined, edits: this.edits, searches: this.searches, approves: this.approves, approval: this.approval, waiting: runs ? this.waiting : 0, needsUsername, muted, typing, requests, usernames: this.usernames, numbers: this.numbers, statuses: this.statuses, befriends: this.befriends, mailboxes: this.mailboxes, outside: this.entry.addresses.some(this.#book.outside), username: this.entry.username ?? null, trouble: this.trouble, id: this.id, name: this.entry.name, picture: this.picture ?? null, pictures: this.picture !== undefined, hosted: this.entry.hosted === true, deleted: this.entry.deleted === true, state: this.state, reason: this.reason, retryAt: this.retryAt, you: this.you,
       members: [...this.members.values()], former: [...this.former.values()], channels: this.channels };
   }
 
@@ -935,12 +935,13 @@ class ServerLink {
     this.#keepChoice();
   }
 
-  /** How loud you hear someone in voice channels, in percent. 100 is as loud as they are. */
-  setVolume(member, volume) {
-    const { [member]: before, ...others } = this.entry.volumes ?? {};
+  /** How loud you hear someone in voice channels, in percent. 100 is as loud as they are. `isScreen`: it's for the sound of their screen. */
+  setVolume(member, volume, { isScreen = false } = {}) {
+    const which = isScreen ? 'screenVolumes' : 'volumes';
+    const { [member]: before, ...others } = this.entry[which] ?? {};
     // Those of people who are gone go first.
     const kept = Object.entries(others).filter(([id]) => this.members.has(Number(id)));
-    this.entry.volumes = Object.fromEntries(volume === 100 ? kept : [...kept, [member, volume]]);
+    this.entry[which] = Object.fromEntries(volume === 100 ? kept : [...kept, [member, volume]]);
     this.#keepChoice();
   }
 
