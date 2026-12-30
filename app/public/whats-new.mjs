@@ -16,5 +16,6 @@ export const WHATS_NEW = [
 ## Fixed
 - The sound of a shared screen no longer cuts out for a moment every few seconds.
 - A profile always shows the right banner.
+- During an update, a small window shows the progress, and CaelisLux no longer closes several times.
 ` },
 ];

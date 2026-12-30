@@ -5,6 +5,7 @@ import { createApp } from '../app/server.mjs';
 import { createVault } from '../app/lib/vault.mjs';
 import { startEditor } from '../tools/news.mjs';
 import { fakeReleases } from './helpers/releases.mjs';
+import { WHATS_NEW } from '../app/public/whats-new.mjs';
 import { NO_WINDOW, startWindows } from './helpers/window.mjs';
 import { afterwards, temporaryFolder, until } from './helpers/world.mjs';
 
@@ -102,7 +103,7 @@ pageTest('what is new after an update is shown once, and never to someone new', 
   const { page } = await installed(t, { app: '1.2.3', vault });
   await page.until(() => document.querySelector('#news-panel').open, 'the window');
   assert.equal(await page.run(() => document.querySelector('#splash').hidden), true, 'after the animation at the start');
-  await page.see('Move the small screen.');
+  for (const { lead } of WHATS_NEW) await page.see(lead); // everything since 1.0.0
   assert.deepEqual(await page.run(() => [...document.querySelector('.news-heading').children].map((node) => node.textContent)), ['What’s new', 'CaelisLux 1.2.3']);
   await page.see('All versions');
   await picture(page, 'news-update');
@@ -122,7 +123,7 @@ pageTest('what is new after an update is shown once, and never to someone new', 
   assert.equal(await page.run(() => document.querySelector('#news-panel').open), false);
   await openUpdates(page);
   await page.click('#news-versions');
-  await page.see('Move the small screen.');
+  await page.see(WHATS_NEW[0].lead);
   await page.key('Escape');
   assert.deepEqual(await page.run(() => ['#news-panel', '#settings-panel'].map((id) => document.querySelector(id).open)), [false, true]);
   const { page: fresh } = await installed(t);

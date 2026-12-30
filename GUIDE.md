@@ -182,7 +182,7 @@ Private calls need a server that both of you are on. If you don't want channels 
 
 ## Updates
 
-When there's a newer CaelisLux, a card in the top right corner tells you. **Update now** downloads it, and CaelisLux closes and opens again by itself. That takes about a minute, and everything stays as it was. While you're in a call, it waits.
+When there's a newer CaelisLux, a card in the top right corner tells you. **Update now** downloads it, and CaelisLux closes and opens again by itself. That takes about a minute, a small window shows the progress, and everything stays as it was. While you're in a call, it waits.
 
 The settings have a page for it, **Updates**:
 
@@ -190,7 +190,7 @@ The settings have a page for it, **Updates**:
 - **What's new** shows what came with your version. You also see it once after each update.
 - **Last message from us:** now and then, the people who make CaelisLux may send everyone a message. A card in the top right corner tells you, and an important one opens by itself.
 - **Look for updates:** CaelisLux asks GitHub every three hours for new versions and messages. Without it, you only hear of them when you click **Look now**.
-- **Update automatically:** new versions download by themselves and are installed when you quit CaelisLux. If you don't want to wait, click **Restart now** on the card.
+- **Update automatically:** new versions download by themselves and are installed when you quit CaelisLux. You see that in the taskbar. If you don't want to wait, click **Restart now** on the card.
 
 If you own a server on Linux, the app also tells you when there's a newer version for it. A server on your own PC comes with the app.
 
