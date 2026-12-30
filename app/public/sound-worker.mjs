@@ -105,11 +105,12 @@ function onPiece({ data }) {
   if (wish.testing ? playing : wish.muted) return;
   if (wantsFilter() && filter === undefined) return; // it takes a moment at the start
   const heard = wantsFilter() && filter ? runFilter(data) : null;
+  const taken = heard ? loudness(data) - loudness(heard.clean) : undefined;
   const clean = heard && louder(heard.clean);
   const samples = clean && wish.noise === 'strong' ? clean : louder(data);
   const level = loudness(clean ?? samples);
   const byKey = wish.hold && !wish.testing;
-  const speech = gate.feed(level, heard?.speech);
+  const speech = gate.feed(level, heard?.speech, taken);
   left = wish.holding ? AFTER : Math.max(0, left - 1);
   const open = byKey ? left > 0 : speech;
   if (wish.testing || wish.watching) postMessage({ level, open, playing: false });

@@ -1149,6 +1149,12 @@ button.settings-link { border:0; background:transparent; text-align:left; }
 .voice-mark { display:flex; }
 .voice-mark .icon { width:15px; height:15px; opacity:.85; }
 .voice-mark.silenced { color:var(--side-danger); }
+.voice-people > li { display:flex; align-items:center; gap:2px; }
+.voice-people .voice-person { flex:1; }
+.voice-live { display:grid; flex:none; place-items:center; width:28px; height:26px; padding:0; border:0; border-radius:var(--r-sm); background:none; color:var(--side-live); cursor:pointer; }
+.voice-live:is(:hover, .menu-open) { background:color-mix(in srgb, var(--side-live) 20%, transparent); }
+.voice-live .icon { width:16px; height:16px; }
+.voice-live[hidden], .voice-marks[hidden] { display:none; }
 
 /* The page of a voice channel. Everyone has a card in the colours of their profile, and the card of whoever speaks lights up.
    voice-room.mjs decides how large the cards are (--card). The chat stands beside them, or instead of them where it's narrow. */
@@ -1185,6 +1191,11 @@ body[data-room="people"] .is-room > :is(.conversation-body, .conversation-footer
 .voice-card .voice-name { flex:none; max-width:100%; font-family:var(--font-display); font-size:clamp(14px, calc(var(--card) * .074), 21px); font-weight:700; letter-spacing:-.01em; line-height:1.35; }
 .voice-card .voice-marks { position:absolute; top:12px; right:12px; gap:7px; padding:6px 8px; border-radius:999px; background:#100c17d9; }
 .voice-card .voice-mark.silenced { color:var(--danger); }
+/* The symbol of their screen, in the corner of the card. Other marks make room for it. */
+.voice-cards > li { position:relative; }
+.voice-cards .voice-live { position:absolute; top:12px; right:12px; width:31px; height:27px; border-radius:999px; background:#100c17d9; color:var(--live); }
+.voice-cards .voice-live:is(:hover, .menu-open) { background:color-mix(in srgb, var(--live) 30%, #100c17); }
+.voice-cards > li:has(> .voice-live:not([hidden])) .voice-marks { right:49px; }
 .voice-card.speaking { color:#fff; box-shadow:0 0 0 3px var(--ring), 0 0 46px -4px color-mix(in srgb, var(--ring) 65%, transparent); transition-duration:.08s, .15s; }
 .voice-card.speaking .contact-avatar { box-shadow:0 0 0 calc(var(--card) * .018) #15101d; }
 .voice-foot { display:flex; flex:none; flex-direction:column; align-items:center; gap:14px; }
@@ -1264,6 +1275,9 @@ button.screen-card .screen-text { padding:calc(var(--card) * .018) calc(var(--ca
 .showing .voice-card .voice-marks { top:5px; right:5px; flex-direction:column; gap:4px; padding:5px 4px; }
 .showing .voice-card .voice-mark .icon, .showing .voice-card .voice-mark.icon { width:13px; height:13px; }
 .showing .voice-card .voice-name { font-size:13px; }
+.showing .voice-cards .voice-live { top:5px; right:5px; width:26px; height:24px; }
+.showing .voice-cards .voice-live .icon { width:14px; height:14px; }
+.showing .voice-cards > li:has(> .voice-live:not([hidden])) .voice-marks { top:33px; right:5px; }
 .showing .screen-card.yours .screen-copy, .showing button.screen-card > .icon { display:none; }
 .showing button.screen-card { gap:5px; padding:0 8px; }
 .showing .screen-card.yours .button { inset:auto 6px 6px; padding:3px 0; }
@@ -1272,14 +1286,16 @@ button.screen-card .screen-text { padding:calc(var(--card) * .018) calc(var(--ca
 .screen-stage { position:relative; min-width:0; min-height:0; border-radius:16px; background:#000; overflow:hidden; }
 .screen-stage > :is(canvas, video) { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
 .stage-note { position:absolute; inset:0; display:grid; place-items:center; margin:0; padding:20px; color:#ffffffb8; font-size:var(--fs-md); text-align:center; }
-.stage-note[hidden], .stage-count[hidden] { display:none; }
+.stage-note[hidden], .stage-count[hidden], .stage-muted[hidden] { display:none; }
 .stage-bar { position:absolute; inset:auto 0 0; display:flex; align-items:center; gap:8px; padding:44px 12px 10px 18px; background:linear-gradient(#0000, #000000c7 70%); color:#fff; transition:opacity .25s; }
 .stage-name { overflow:hidden; font-family:var(--font-display); font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
 .stage-count { display:flex; flex:none; align-items:center; gap:5px; margin-left:4px; color:#ffffffc4; font-size:var(--fs-sm); font-variant-numeric:tabular-nums; }
 .stage-count .icon { width:17px; height:17px; }
 .stage-bar .spacer { flex:1; }
 .stage-volume { display:flex; flex:none; align-items:center; gap:6px; margin-right:6px; }
-.stage-volume .icon { width:19px; height:19px; }
+.stage-muted { display:flex; flex:none; color:#ffffffc4; }
+.stage-muted .icon { width:17px; height:17px; }
+:not(.screen-float) > .screen-stage .stage-muted { display:none; } /* the volume says it there */
 .stage-volume input { width:104px; }
 .stage-volume .range-value { color:#ffffffc4; }
 .stage-bar .icon-button { flex:none; width:38px; height:38px; border-color:#ffffff00; background:#ffffff14; color:#fff; }
@@ -1292,6 +1308,10 @@ button.screen-card .screen-text { padding:calc(var(--card) * .018) calc(var(--ca
 /* It begins in the corner. Once someone has moved it, --x and --y say where it is, see makeMovable() in dragging.mjs. Its height is part of the rule below. */
 .screen-float { --wide:min(340px, 44vw); --edge:8px; --top:56px; position:fixed; z-index:20; right:22px; bottom:104px; display:grid; width:var(--wide); aspect-ratio:16 / 9; touch-action:none; user-select:none; border-radius:16px; box-shadow:0 0 0 1px var(--seam-2), 0 18px 50px -12px var(--shadow); }
 .screen-float.placed { inset:auto; left:calc(var(--edge) + var(--x) * (100vw - var(--wide) - 2 * var(--edge))); top:calc(var(--top) + var(--y) * (100vh - var(--wide) * 9 / 16 - var(--top) - var(--edge))); }
+/* It lifts a little while it's moved. Following the mouse softly is the part of dragging.mjs. */
+.screen-float { transition:scale .2s var(--ease-out), box-shadow .2s; }
+.screen-float.moving { scale:1.035; box-shadow:0 0 0 1px var(--seam-2), 0 34px 70px -14px var(--shadow); }
+@media (prefers-reduced-motion:reduce) { .screen-float, .screen-float.moving { scale:none; transition:none; } }
 .screen-float canvas { cursor:pointer; }
 .screen-float .stage-bar { cursor:grab; }
 .screen-float.moving, .screen-float.moving * { cursor:grabbing; }

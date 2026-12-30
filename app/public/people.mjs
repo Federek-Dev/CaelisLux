@@ -1,6 +1,6 @@
 import { givesAll } from '/shared/access.mjs';
 import { ask } from './api.mjs';
-import { askDialog, confirmDialog } from './dialogs.mjs';
+import { confirmDialog } from './dialogs.mjs';
 import { $, button, complain, el, icon, say, setText, sync } from './dom.mjs';
 import { fullName, rolesOf, showNumber } from './names.mjs';
 import { accentOf, mediaUrl, paintFace } from './pictures.mjs';
@@ -100,13 +100,11 @@ function powers(server, member) {
   if (!outranks(server, member)) return [];
   const where = { server: server.id, member: member.id };
   const entries = [];
-  // Whoever is an admin through a role stops being one without that role.
-  if (isOwner(server) && !server.only && !rolesOf(server, member).some(givesAll)) {
-    const admin = member.role === 'admin';
+  // Since 1.0.2, only roles make admins. This is for those from before that, and for an owner who has handed the server over.
+  if (isOwner(server) && member.role === 'admin' && !rolesOf(server, member).some(givesAll)) {
     const keepsLinks = !server.powers || server.powers.everyone.includes('invite') || rolesOf(server, member).some(({ powers }) => powers.includes('invite'));
-    entries.push({ icon: 'star', label: admin ? 'Remove as admin' : 'Make admin', action: () => (admin
-      ? confirmDialog(`Remove ${fullName(member)} as admin?`, keepsLinks ? 'They stay a member.' : 'They stay a member. The invite links they made stop working.', 'Remove as admin', () => ask('member/role', { ...where, role: 'member' }))
-      : askDialog(`Make ${fullName(member)} an admin?`, 'Admins can invite people, change and delete channels, delete messages, and kick or ban members.', 'Make admin', () => ask('member/role', { ...where, role: 'admin' }))) });
+    entries.push({ icon: 'star', label: 'Remove as admin', action: () => confirmDialog(`Remove ${fullName(member)} as admin?`, keepsLinks ? 'They stay a member.' : 'They stay a member. The invite links they made stop working.', 'Remove as admin',
+      () => ask('member/role', { ...where, role: 'member' })) });
   }
   if (may(server, 'kick')) entries.push({ icon: 'kick', label: 'Kick', danger: true, action: () => confirmDialog(`Kick ${fullName(member)}?`,
     `They have to leave this server. ${server.only ? 'They' : 'Their messages stay, and they'} can come back with an invite link.`, 'Kick', async () => {

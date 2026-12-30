@@ -67,13 +67,12 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
 
   const screens = createScreens({
     talk: () => talk, sound, onChange, settings: () => app.voice.screen,
-    nameOf: (member) => find(serverOf(talk?.server)?.members ?? [], member)?.name ?? 'Someone',
+    nameOf: (member, id = talk?.server) => find(serverOf(id)?.members ?? [], member)?.name ?? 'Someone',
     back: () => { if (talk) show(talk.server, talk.channel); },
     volumes: {
-      of: (member) => serverOf(talk?.server)?.screenVolumes[member] ?? 100,
+      of: (member, id = talk?.server) => serverOf(id)?.screenVolumes[member] ?? 100,
       /** Counts from now on. What it gives saves it, a moment after the last movement of the slider. */
-      set(member, volume) {
-        const id = talk?.server;
+      set(member, volume, id = talk?.server) {
         const place = id === FRIENDS ? chats() : servers.get(id);
         if (!place) return () => {};
         place.screenVolumes = { ...place.screenVolumes, [member]: volume };
@@ -193,13 +192,13 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
     if (muted) wish.deaf = false; // whoever wants to talk wants to hear as well
     problem = null; // it may work this time
     apply();
-    void play(!muted ? 'muted' : deaf ? 'undeafened' : 'unmuted', { own: true });
+    void play(!muted ? 'muted' : deaf ? 'undeafened' : 'unmuted');
     return renderBar();
   }
   function toggleDeaf() {
     wish.deaf = !wish.deaf;
     apply();
-    void play(wish.deaf ? 'deafened' : 'undeafened', { own: true });
+    void play(wish.deaf ? 'deafened' : 'undeafened');
     renderBar();
   }
 
@@ -209,6 +208,13 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
     toWatch = { server: serverId, channel: channelId, member };
     return join(serverId, channelId);
   }
+  /** The same from the symbol beside someone's name, which can be clicked from everywhere. So it also shows the page where the picture is large. */
+  function openScreen(serverId, channelId, member) {
+    show(serverId, channelId);
+    if (member === serverOf(serverId)?.you) screens.watchOwn(member);
+    else watch(serverId, channelId, member);
+  }
+  const screenMenu = (event, node, serverId, member) => screens.menu(event, node, member, { place: serverId, own: member === serverOf(serverId)?.you });
   function toggleShare() {
     if (screens.sharing) return screens.stop();
     if (silenced()) return say('You were muted for everyone on this server.');
@@ -334,11 +340,15 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
           event.stopPropagation(); // the channel has a menu of its own
           personMenu(event, node, server.id, member);
         });
-        return el('li', '', node);
+        // The symbol of a shared screen is a button of its own, and buttons can't be in one another.
+        const live = button('voice-live', '', () => openScreen(server.id, channel.id, member));
+        live.append(icon('screen'));
+        live.addEventListener('contextmenu', (event) => screenMenu(event, live, server.id, member));
+        return el('li', '', node, live);
       },
       update(item, person) {
         if (person.screen) return paintScreen(item.firstChild, server, channel, person.member);
-        const node = item.firstChild;
+        const [node, live] = item.children;
         const [face, name, marks] = node.children;
         const card = list.id === 'voice-cards';
         const member = find(server.members, person.member) ?? { id: person.member, name: 'Someone' };
@@ -349,10 +359,14 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
         setText(name, member.name);
         const [shown, blocked] = [marksOf(person), isBlocked(server.id, person.member)];
         if (blocked) shown.push(['block', '', 'Blocked, so you don’t hear them']);
-        const key = shown.map(([symbol, kind]) => symbol + kind).join();
+        const opens = !blocked && shown.some(([symbol]) => symbol === 'screen');
+        live.hidden = !opens;
+        if (opens) live.ariaLabel = live.title = member.id === server.you ? 'Show your screen large' : `${inside ? 'Watch' : 'Join and watch'} ${member.name}’s screen`;
+        const drawn = shown.filter(([symbol]) => !opens || symbol !== 'screen');
+        const key = drawn.map(([symbol, kind]) => symbol + kind).join();
         if (marks.dataset.shows !== key) {
           marks.dataset.shows = key;
-          marks.replaceChildren(...shown.map(([symbol, kind, text]) => Object.assign(el('span', `voice-mark ${kind}`, icon(symbol)), { title: text })));
+          marks.replaceChildren(...drawn.map(([symbol, kind, text]) => Object.assign(el('span', `voice-mark ${kind}`, icon(symbol)), { title: text })));
         }
         node.classList.toggle('blocked', blocked);
         node.ariaLabel = [member.name + (person.member === server.you ? ' (you)' : ''), ...shown.map(([, , text]) => text)].join(', ');
@@ -365,21 +379,29 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
   /** A card for a shared screen, before those of the people. Yours has a small picture of what the others see. A click makes it large. */
   function makeScreen(serverId, channelId, member, yours) {
     const copy = [el('span', 'voice-name'), el('span', 'screen-text')];
-    if (!yours) return el('li', '', button('voice-card screen-card', '', () => watch(serverId, channelId, member)));
+    if (!yours) {
+      const node = button('voice-card screen-card', '', () => watch(serverId, channelId, member));
+      node.addEventListener('contextmenu', (event) => screenMenu(event, node, serverId, member));
+      return el('li', '', node);
+    }
     // The whole picture can be clicked. The button says so, and is there for the keyboard.
     const [preview, large] = [el('div', 'screen-preview'), button('screen-large', '', () => screens.watchOwn(member))];
     preview.addEventListener('click', () => screens.watchOwn(member));
     large.append(icon('expand'));
     large.ariaLabel = 'Show your screen large';
-    return el('li', '', el('div', 'voice-card screen-card yours', preview, el('div', 'screen-copy', ...copy), large, button('button button-secondary', 'Stop', screens.stop)));
+    const card = el('div', 'voice-card screen-card yours', preview, el('div', 'screen-copy', ...copy), large, button('button button-secondary', 'Stop', screens.stop));
+    card.addEventListener('contextmenu', (event) => screenMenu(event, card, serverId, member));
+    return el('li', '', card);
   }
   function paintScreen(node, server, channel, member) {
     if (member !== server.you) {
-      if (!node.childElementCount) node.append(icon('screen'), el('span', 'voice-name'), el('span', 'screen-text'));
+      if (!node.childElementCount) node.append(icon('screen'), el('span', 'voice-name'), el('span', 'screen-text'), Object.assign(el('span', 'voice-marks', icon('voice-off')), { title: 'Muted' }));
+      const silent = screens.isSilent(member, server.id);
+      node.querySelector('.voice-marks').hidden = !silent;
       const [name, act] = [`${find(server.members, member)?.name ?? 'Someone'}’s screen`, isIn(server.id, channel.id) ? 'Watch' : 'Join and watch'];
       setText(node.querySelector('.voice-name'), name);
       setText(node.querySelector('.screen-text'), act);
-      node.ariaLabel = `${name}, ${act.toLowerCase()}`;
+      node.ariaLabel = `${name}, ${act.toLowerCase()}${silent ? ', muted' : ''}`;
       return;
     }
     const viewers = viewersOf(server, channel, member);
@@ -472,11 +494,11 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
       if (news?.state === 'agreed' && before?.state !== 'agreed') {
         const server = callPlace();
         void enter(server, server.channels[0], (state) => ask('call/enter', state));
-      } else if (news?.state === 'on' && before?.state !== 'on') void play('join', { own: true });
+      } else if (news?.state === 'on' && before?.state !== 'on') void play('join');
       ringing.show(call);
       if (!news && before) {
         if (isCall(coming)) coming = null;
-        if (before.state === 'on') void play(how.by === 'friend' ? 'left' : 'leave', { own: true });
+        if (before.state === 'on') void play(how.by === 'friend' ? 'left' : 'leave');
         if (how.code === 'no-server') onNoServer(before.friend);
         else if (how.reason) (['calling', 'ringing'].includes(before.state) ? say : complain)(how.reason);
       }
@@ -500,8 +522,8 @@ export function createVoicePage({ app, servers, chats, onNoServer, isBlocked, sh
       if (news && !before) prepareVoice();
       if (isCall(news) && isCall(before)) hearOthers(chats()?.you, news.people, before.people);
       // callChanged() lets you hear the beginning and the end of a call.
-      if (!news && before?.state === 'on') { if (!isCall(before)) void play('leave', { own: true }); } else if (news?.state === 'on' && before?.state !== 'on') { if (!isCall(news) || call?.state === 'on') void play('join', { own: true }); }
-      else if (news && before && Boolean(news.share) !== Boolean(before.share)) void play(news.share ? 'shared' : 'unshared', { own: true });
+      if (!news && before?.state === 'on') { if (!isCall(before)) void play('leave'); } else if (news?.state === 'on' && before?.state !== 'on') { if (!isCall(news) || call?.state === 'on') void play('join'); }
+      else if (news && before && Boolean(news.share) !== Boolean(before.share)) void play(news.share ? 'shared' : 'unshared');
       if (reason) complain(reason);
       apply();
       onChange();

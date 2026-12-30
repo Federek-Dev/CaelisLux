@@ -321,7 +321,9 @@ test('a lost connection: the call goes on, and ends if nobody comes back', async
   here.send(sound(6));
   await until(() => there.heard.length === 1);
   await again.close();
-  assert.match((await mira.over()).reason, /connection was lost/);
-  await tom.over();
+  // Both give up at almost the same moment. Whoever is first knows why, and tells the other one that it's over.
+  const ends = await Promise.all([mira.over(), tom.over()]);
+  assert.ok(ends.some(({ reason }) => /connection was lost/.test(reason)), JSON.stringify(ends));
+  for (const { by, reason } of ends) assert.ok(by === 'friend' || /connection was lost/.test(reason), JSON.stringify(ends));
   assert.equal((await mira.notes())[0].talked, true);
 });

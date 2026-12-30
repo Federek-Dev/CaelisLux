@@ -156,6 +156,7 @@ export function createSound({ onSpeaking, onLost, onMicrophone, onLevel, onGap }
       await inOrder(async () => {
         if (talk !== mine) return;
         if (!engine) await start();
+        if (talk !== mine) return; // you've left while it started, and the line is gone
         engine.player.port.postMessage({ people: [] }); // whoever was heard elsewhere
         apply();
         address = `${location.origin.replace('http', 'ws')}${line}`;

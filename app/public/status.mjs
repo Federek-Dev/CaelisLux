@@ -20,7 +20,7 @@ export function markStatus(node, person) {
 export const CHOICES = [
   ['online', 'Online', 'Others see that you’re here.'],
   ['away', 'Be right back', 'Others see that you’re away for a moment. It ends when you start CaelisLux again.'],
-  ['busy', 'Do not disturb', 'No sounds and no notifications. Others see that you don’t want to be disturbed.'],
+  ['busy', 'Do not disturb', 'Messages and calls stay silent, without notifications. Others see that you don’t want to be disturbed.'],
   ['hidden', 'Look offline', 'Everyone sees you as offline, but they still notice when you write. With friends, messages go through mailboxes, and you can’t see who’s online. The host of a server could find out.'],
 ];
 /** Your own status, as the corner at the bottom left says it. */

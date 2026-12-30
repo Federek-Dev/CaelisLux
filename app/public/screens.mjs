@@ -2,6 +2,7 @@ import { ask } from './api.mjs';
 import { choices, closeDialog, form, makeSwitch, openDialog } from './dialogs.mjs';
 import { $, button, complain, el, icon, inform, paintRange, setText } from './dom.mjs';
 import { makeMovable } from './dragging.mjs';
+import { openMenu } from './menu.mjs';
 import { RATE } from './sound-parts.mjs';
 
 /**
@@ -43,15 +44,16 @@ const PROBLEMS = {
 };
 
 /**
- * `talk()` is the voice channel you're in, with what you share and watch there. `nameOf(member)` is someone in it. `sound` is
+ * `talk()` is the voice channel you're in, with what you share and watch there. `nameOf(member, place)` is someone in it. `sound` is
  * from sound.mjs. `settings()` has the last choices, and `onChange()` draws the page again. `back()` shows the voice channel.
- * `volumes`: how loud you hear the screens of each person, in percent: of(member), and set(member, volume), which gives a
- * function that saves it.
+ * `volumes`: how loud you hear the screens of each person, in percent: of(member, place), and set(member, volume, place), which
+ * gives a function that saves it. `place` is a server or the private chats, and without it, the one where you're talking.
  */
 export function createScreens({ talk, nameOf, sound, settings, onChange, back, volumes }) {
   let shown = null; // what you share: { stream, worker, video, music }
   let stage = null; // what you watch: { member, node, … }. With `own`, it's your own screen
   let ended = null; // { member, until }: someone whose screen you were watching
+  const hushed = new Set(); // 'place member': whose screens you've muted. It ends with CaelisLux, and the volume stays as it was
   /** The small picture stays where you put it, also after a restart. */
   const putFloat = makeMovable($('screen-float'), (place) => {
     settings().place = place;
@@ -198,6 +200,33 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back, v
     }
   }
 
+  // ---- Muting a screen ----
+
+  const keyOf = (member, place = talk()?.server) => `${place} ${member}`;
+  /** How loud you hear someone's screen now, in percent. */
+  const heard = (member, place) => (hushed.has(keyOf(member, place)) ? 0 : volumes.of(member, place));
+  function setHushed(member, on, place = talk()?.server) {
+    if (on) hushed.add(keyOf(member, place));
+    else hushed.delete(keyOf(member, place));
+    if (!on && !heard(member, place)) volumes.set(member, 100, place)(); // the slider was all the way down
+    if (stage && !stage.own && stage.member === member && talk()?.server === place) {
+      sound.setTone(heard(member) / 100);
+      stage.paintVolume();
+    }
+    onChange();
+  }
+  /** What a right click on a screen offers. On your own, it's the sound that you send. */
+  function menu(event, node, member, { own = false, place } = {}) {
+    event.preventDefault();
+    event.stopPropagation(); // what is around it has a menu of its own
+    if (own && !shown?.music) return;
+    const [name, silent] = [own ? 'Your screen' : `${nameOf(member, place)}’s screen`, !own && !heard(member, place)];
+    // The buttons on a large picture stay while one of them has the focus, so only the keyboard gets it back there.
+    const focus = node.matches('button') ? node : node.contains(document.activeElement) ? document.activeElement : null;
+    openMenu(event, node, name, [{ title: name }, own ? { icon: shown.music.on ? 'speaker-off' : 'speaker', label: shown.music.on ? 'Stop sending the sound of your PC' : 'Also send the sound of your PC', action: toggleMusic }
+      : { icon: silent ? 'voice' : 'voice-off', label: silent ? 'Unmute' : 'Mute', action: () => setHushed(member, !silent, place) }], { focus });
+  }
+
   // ---- The large picture ----
 
   /** `picture` is what shows it: for your own screen, a video that comes straight from there and not from the server. */
@@ -205,11 +234,13 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back, v
     picture.setAttribute('role', 'img');
     const note = el('p', 'stage-note', 'Loading the picture…');
     note.hidden = own;
-    const title = el('span', 'stage-name');
+    const [title, mark] = [el('span', 'stage-name'), el('span', 'stage-muted', icon('voice-off'))];
+    Object.assign(mark, { hidden: true, title: 'Muted' });
     const eyes = el('span', 'stage-count');
     const range = Object.assign(el('input'), { type: 'range', min: 0, max: LOUDEST, step: 5, ariaLabel: 'Volume of this screen' });
     const percent = el('output', 'range-value');
-    const loud = el('div', 'stage-volume', icon('voice'), range, percent);
+    const mute = button('icon-button', '', () => setHushed(member, Boolean(heard(member))));
+    const loud = el('div', 'stage-volume', mute, range, percent);
     const [large, end, home, quit] = [['expand', 'Full screen', fill], ['close', own ? 'Make it small again' : 'Stop watching', leave], ['prev', 'Back to the voice channel', back], ['screen-off', 'Stop sharing', stop]].map(([symbol, label, act]) => {
       const node = button('icon-button', '', act);
       node.append(icon(symbol));
@@ -219,7 +250,7 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back, v
     home.classList.add('stage-back');
     const music = button('icon-button', '', toggleMusic);
     large.classList.add('stage-large');
-    const node = el('div', 'screen-stage', picture, note, el('div', 'stage-bar', title, eyes, el('span', 'spacer'), ...own ? [music, quit] : [loud, home], large, end));
+    const node = el('div', 'screen-stage', picture, note, el('div', 'stage-bar', title, mark, eyes, el('span', 'spacer'), ...own ? [music, quit] : [loud, home], large, end));
     const mine = { member, own, node, picture, note, title, eyes, music, worker: null, idle: null };
 
     function fill() {
@@ -235,15 +266,24 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back, v
     node.addEventListener('focusin', wake);
     picture.addEventListener('dblclick', fill);
     picture.addEventListener('click', () => { if (node.parentElement === $('screen-float')) back(); });
-    const paintVolume = (volume) => { paintRange(range, volume); setText(percent, `${volume}%`); };
+    node.addEventListener('contextmenu', (event) => menu(event, node, member, { own }));
+    mine.paintVolume = () => {
+      const volume = heard(member);
+      paintRange(range, volume);
+      setText(percent, `${volume}%`);
+      mark.hidden = own || volume > 0;
+      mute.replaceChildren(icon(volume ? 'voice' : 'voice-off'));
+      mute.ariaLabel = mute.title = volume ? 'Mute this screen' : 'Unmute this screen';
+    };
     let saving = null;
-    paintVolume(volumes.of(member));
+    mine.paintVolume();
     range.addEventListener('input', () => {
       const volume = Number(range.value);
-      paintVolume(volume);
-      sound.setTone(volume / 100);
+      hushed.delete(keyOf(member));
       clearTimeout(saving);
       saving = setTimeout(volumes.set(member, volume), 250);
+      mine.paintVolume();
+      sound.setTone(volume / 100);
     });
     wake();
     return mine;
@@ -297,7 +337,7 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back, v
         if (playing === false) setText(mine.note, 'Waiting for the picture…');
       };
       const paper = mine.picture.transferControlToOffscreen();
-      const tones = sound.beginTone(volumes.of(member) / 100);
+      const tones = sound.beginTone(heard(member) / 100);
       worker.postMessage({ line: address(line), canvas: paper, sound: tones }, [paper, tones]);
     } catch (error) {
       if (stage === mine) { closeStage(); onChange(); }
@@ -307,7 +347,8 @@ export function createScreens({ talk, nameOf, sound, settings, onChange, back, v
   }
 
   return {
-    choose, stop, watch, watchOwn, leave, toggleMusic, paintMusic,
+    choose, stop, watch, watchOwn, leave, toggleMusic, paintMusic, menu,
+    isSilent: (member, place) => !heard(member, place),
     get sharing() { return Boolean(shown || talk()?.share); },
     get watched() { return stage?.member ?? null; },
     get preview() { return shown?.video ?? null; },

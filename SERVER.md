@@ -104,7 +104,7 @@ The server runs as its own user, `caelislux`, which can't log in and can only wr
 | Use the server only for calls | in the app, click the "…" next to the server's name, then "Only for calls", as long as nobody else is on it. Then it has no channels and isn't in anyone's list of servers. From then on, you find it in the settings under "Servers", where you can also change it back. [The guide](GUIDE.md#servers-only-for-calls) says more |
 | Let someone else look after the channels | in the app, give them a role with "Manage channels" |
 | Let someone else invite, kick or ban people, or mute them in voice channels | in the app, give them a role that allows it, below "User moderation" in its permissions |
-| Let someone else do everything that admins can | in the app, give them a role with "Administrator", or click them in the list of members, then "Make admin". Only the owner can do that |
+| Let someone else do everything that admins can | in the app, give them a role with "Administrator" ("Server settings", then "Roles"). Only the owner can do that |
 | Give the server a picture | in the app, click the "…" next to the server's name, then "Choose picture" |
 | Offer mailboxes for private messages | in the app, click the "…" next to the server's name, and switch on "Mailboxes". One needs up to 50 MB, all together 2 GB at most (`mailboxes` in `server.conf`) |
 | Change the port or the space, or stop asking the router (`open-port = no`) | edit `server.conf`, then `systemctl restart caelislux` |

@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { registerHooks } from 'node:module';
 import { createFilter } from '../app/public/sound-filter.mjs';
 import { BEFORE, FRAME, HOLD, RATE, Voice, createGate, createReserve, limited, loudness } from '../app/public/sound-parts.mjs';
-import { makeHum, makeTyping, makeVoice } from './helpers/sounds.mjs';
+import { makeHum, makeRandom, makeTyping, makeVoice } from './helpers/sounds.mjs';
 
 /** The arithmetic behind voice channels. The way through a real window is in page.test.mjs. */
 
@@ -83,7 +83,15 @@ test('the gate, when it knows what is speech: only that opens it, however loud t
   assert.equal(feed(gate, -30, 0.99, 20), 18);
   assert.equal(feed(gate, -40, 0.6, 50), 50); // the end of a word is less clear
   assert.equal(feed(gate, -30, 0.1, 100), HOLD - 1);
-  assert.equal(feed(gate, -65, 0.99, 100), 0); // someone in another room
+  assert.equal(feed(gate, -65, 0.99, 100), 0); // very quiet, and the filter took a lot out of it
+  // What the filter leaves as it is can be quieter and less clear: a quiet microphone, or someone who sits far away.
+  const near = (level, speech, taken, count) => { const one = createGate(); return Array.from({ length: count }, () => one.feed(level, speech, taken)).filter(Boolean).length; };
+  assert.equal(near(-65, 0.99, 2, 50), 48);
+  assert.equal(near(-40, 0.6, 12, 50), 48);
+  assert.equal(near(-40, 0.6, 12, 2), 0); // still too short for a word
+  assert.equal(near(-40, 0.6, 35, 50), 0); // a fan that sounds a bit like a voice
+  assert.equal(near(-40, 0.4, 0, 50), 0);
+  assert.equal(near(-75, 1, 0, 50), 0); // nobody could hear that
   assert.ok(BEFORE > 3); // what was said until it was sure
   // Whoever chooses by hand how loud it has to be gets just that.
   const fixed = createGate(-40);
@@ -102,7 +110,8 @@ test('taking out noise: a voice stays, and a keyboard or a hum is gone', async (
       const samples = Float32Array.from(sound.slice(i * FRAME, (i + 1) * FRAME));
       const { speech, clean } = filter(samples);
       assert.equal(clean.length, FRAME);
-      return { before: loudness(samples), after: loudness(clean), sent: gate.feed(loudness(clean), speech) };
+      const [before, after] = [loudness(samples), loudness(clean)];
+      return { before, after, sent: gate.feed(after, speech, before - after) };
     });
   };
   const loudest = (pieces, when) => Math.max(...pieces.map((piece) => piece[when]));
@@ -110,6 +119,12 @@ test('taking out noise: a voice stays, and a keyboard or a hum is gone', async (
   const [voice, typing, hum] = await Promise.all([makeVoice(2), makeTyping(4), makeHum(4)].map(listenTo));
   assert.ok(count(voice) > 90, `${count(voice)}`);
   assert.ok(Math.abs(loudest(voice, 'after') - loudest(voice, 'before')) < 3);
+  // The same voice from a quiet microphone, over its hiss. Until 1.0.1, nothing of it was sent.
+  const random = makeRandom(3);
+  const quiet = await listenTo(makeVoice(2).map((value) => value * 0.006 + random() * 0.0002));
+  assert.ok(loudest(quiet, 'before') < -55, `${loudest(quiet, 'before')}`);
+  assert.ok(count(quiet) > 90, `${count(quiet)}`);
+  assert.equal(count(await listenTo(makeTyping(4).map((value) => value * 0.05))), 0);
   for (const noise of [typing, hum]) {
     assert.equal(count(noise), 0);
     assert.ok(loudest(noise, 'before') > -32, `${loudest(noise, 'before')}`);

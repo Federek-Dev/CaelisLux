@@ -146,6 +146,7 @@ function helpers() {
       const boxes = usable.filter((node) => node.matches('button') && !node.disabled).map((node) => [node, seenPart(node)]);
       for (const [i, [a, one]] of boxes.entries()) for (const [b, other] of boxes.slice(i + 1)) {
         if (a.contains(b) || b.contains(a)) continue;
+        if (a.matches('.voice-card') && b.matches('.voice-live')) continue; // the symbol in the corner of a card belongs there
         const [w, h] = [Math.min(one.right, other.right) - Math.max(one.left, other.left), Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top)];
         if (w > 2 && h > 2 && isOnTop(a, one) && isOnTop(b, other)) list.push(`“${nameOf(a)}” and “${nameOf(b)}” lie on each other.`);
       }

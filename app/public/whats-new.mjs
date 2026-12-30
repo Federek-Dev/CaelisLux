@@ -4,6 +4,19 @@
  * tools/signing.mjs doesn't let a version out that is missing here. Remove versions once hardly anyone comes from before them.
  */
 export const WHATS_NEW = [
+  { version: '1.0.2', lead: 'A small update that makes watching screens nicer. Most of it was your idea again.', text: `
+## New
+- **One click to the screen.** The green symbol beside someone’s name opens the screen they share. The one beside yours shows your own.
+- **Mute a screen.** Right-click a shared screen and choose “Mute”. You still hear the person, and “Unmute” brings back the volume from before.
+- **Softer to move.** The small picture of a screen lifts when you take it, follows your mouse softly and glides to its place.
+
+## Changed
+- **Admins come from roles.** “Make admin” is gone from the menus. In the server settings, under “Roles”, switch on “Administrator” for a role and give it to someone. Whoever is an admin already stays one.
+
+## Fixed
+- **Quiet voices are heard.** With “Automatic sensitivity”, some words went missing when someone had a quiet microphone, sat further away or whispered. Now they get through, and keyboards and fans still stay out.
+- With “Do not disturb”, you hear again who joins or leaves your voice channel, and who shares a screen. Messages and calls stay silent.
+` },
   { version: '1.0.1', lead: 'Our first update, and most of it comes from what you told us. Thank you!', text: `
 ## New
 - **Move the small screen.** Drag the small picture of a shared screen to where you like it. It’s there again next time.

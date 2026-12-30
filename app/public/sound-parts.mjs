@@ -17,6 +17,9 @@ const LEAST = -50; // the browser makes quiet sounds louder, so a lower one woul
 const MOST = -35;
 const SPEECH = -55; // the same for what surely is speech
 const [SURE, STILL] = [0.8, 0.5]; // how likely it has to be speech, before and after it began
+// The filter takes 0 to 12 decibels from a voice, also from one that is quiet or far away, and over 30 from a fan, hiss or breathing.
+const KEPT = 20; // if it took less, STILL is enough from the start,
+const FAINT = -70; // and it can be this quiet
 export const HOLD = 25; // pieces that are still sent after the last loud one, so that the ends of words stay
 /**
  * Decides which pieces are sent. With `fixed`, that's everything above this many decibels. Without it (null), it's what
@@ -32,13 +35,17 @@ export function createGate(fixed = null) {
     fixed,
     get limit() { return gate.fixed ?? Math.min(MOST, Math.max(LEAST, Math.min(...quietest) + ABOVE)); },
     get open() { return left > 0; },
-    /** One more piece, by its loudness and how likely it's speech, from 0 to 1 or null. Tells whether it's sent. */
-    feed(level, speech = null) {
+    /**
+     * One more piece, by its loudness and how likely it's speech, from 0 to 1 or null. `taken`: how many decibels the filter
+     * took out of it. Tells whether it's sent.
+     */
+    feed(level, speech = null, taken = Infinity) {
       if (count++ % BLOCK === 0) quietest = [...quietest.slice(1), level];
       else quietest[BLOCKS - 1] = Math.min(quietest[BLOCKS - 1], level);
       // Once it's open, a bit less is enough. A single click of a mouse or a key doesn't open it.
       const knows = gate.fixed === null && speech !== null;
-      const enough = level > (knows ? SPEECH : gate.limit) - (left ? 4 : 0) && (!knows || speech > (left ? STILL : SURE));
+      const kept = taken < KEPT;
+      const enough = level > (!knows ? gate.limit : kept ? FAINT : SPEECH) - (left ? 4 : 0) && (!knows || speech > (left || kept ? STILL : SURE));
       loud = enough ? loud + 1 : 0;
       if (loud > (left ? 0 : knows ? 2 : 1)) left = HOLD;
       else if (left) left--;

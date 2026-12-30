@@ -27,7 +27,7 @@ export function openMenu(event, element, label, entries, { focus = element } = {
   owner = element;
   origin = focus;
   owner.classList.add('menu-open');
-  (element.closest('dialog') ?? document.body).append(menu); // a window covers everything that isn't in it
+  (element.closest('dialog') ?? document.fullscreenElement ?? document.body).append(menu); // a window covers everything that isn't in it, and so does a picture in full screen
   menu.setAttribute('aria-label', label);
   // The menu key on the keyboard has no pointer position.
   const box = element.getBoundingClientRect();
@@ -85,3 +85,4 @@ document.addEventListener('mousedown', (event) => { if (!event.target.closest('#
 document.addEventListener('scroll', (event) => { if (owner && event.target.contains(owner)) closeMenu(); }, { capture: true, passive: true });
 window.addEventListener('blur', () => closeMenu());
 window.addEventListener('resize', () => closeMenu());
+document.addEventListener('fullscreenchange', () => closeMenu());

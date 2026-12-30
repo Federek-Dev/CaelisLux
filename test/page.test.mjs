@@ -1479,7 +1479,7 @@ pageTest('a role for administrators: the warning, what its people can do, and th
   assert.deepEqual(await buttons(page), ['Roles', 'Kick', 'Ban']);
   await page.key('Escape');
   await page.click('.member', { within: 'Ana' });
-  assert.deepEqual(await buttons(page), ['Roles', 'Make admin', 'Kick', 'Ban']);
+  assert.deepEqual(await buttons(page), ['Roles', 'Kick', 'Ban']); // only a role makes admins
   await page.key('Escape');
 
   // What Tom finds: everything for admins, and roles for administrators that he can't change or give.
@@ -1624,9 +1624,16 @@ pageTest('the owner: channels, a new name and a picture for the server, members 
 
   await page.click('.member', { within: 'Tom' });
   await page.see('@tom');
-  await page.click('Make admin');
-  await page.click('Make admin');
+  assert.equal((await page.text()).includes('Make admin'), false);
+  await page.key('Escape');
+  // Before 1.0.2, someone could also become an admin without a role. The owner can still take that back.
+  await page.run((member) => import('/api.mjs').then(({ ask }) => ask('member/role', { server: document.querySelector('.server-list li').dataset.key, member, role: 'admin' })), tom.welcome.you);
   await page.see('Admin', { anywhere: true });
+  await page.click('.member', { within: 'Tom' });
+  await page.click('Remove as admin');
+  await page.see('They stay a member.');
+  await page.click('Remove as admin');
+  await page.until(() => ![...document.querySelectorAll('.member')].some((node) => node.textContent.includes('Admin')), 'him as a member again');
   await page.click('.member', { right: true, within: 'Tom' });
   await page.click('Ban');
   await page.see('Ban Tom');
@@ -1866,7 +1873,7 @@ pageTest('a status: chosen at the bottom left, seen by the others, and quiet whe
   await page.click('#me-bar');
   await page.see('Others see that you’re here.');
   const you = tom.welcome.members[0].id;
-  for (const [name, text, news] of [['Be right back', 'away for a moment', { online: true, status: 'away' }], ['Look offline', 'they still notice when you write', { online: false }], ['Do not disturb', 'No sounds and no notifications', { online: true, status: 'busy' }]]) {
+  for (const [name, text, news] of [['Be right back', 'away for a moment', { online: true, status: 'away' }], ['Look offline', 'they still notice when you write', { online: false }], ['Do not disturb', 'Messages and calls stay silent', { online: true, status: 'busy' }]]) {
     await page.click(name);
     await page.see(text);
     assert.deepEqual(await tom.next('presence'), { t: 'event', kind: 'presence', id: you, ...news });
@@ -2269,7 +2276,7 @@ pageTest('blocking: a member of a server, a friend, and the list to unblock them
   await page.click('.member', { within: 'Tom' });
   await page.see('Profile of Tom');
   await page.see('Blocked · ');
-  assert.deepEqual(await page.run(() => [...document.querySelectorAll('#person-body .card-actions button')].map((node) => node.textContent)), ['Unblock', 'Roles', 'Make admin', 'Kick', 'Ban']);
+  assert.deepEqual(await page.run(() => [...document.querySelectorAll('#person-body .card-actions button')].map((node) => node.textContent)), ['Unblock', 'Roles', 'Kick', 'Ban']);
   await page.key('Escape');
 
   await page.click('Settings');
@@ -2541,7 +2548,7 @@ pageTest('every window at every size: nothing is cut off, sticks out, or lies on
   await look('Deleting it', () => { document.querySelector('#server-menu').click(); document.querySelector('#server-delete').click(); }, 'This can’t be undone');
   await look('Inviting', click('#invite-button'), 'How long it works');
   await look('A new channel', `() => { ${space} ${entry('Create channel')} document.querySelector('.private-check input').click(); }`, 'Private channel');
-  await look('A member', click('.member:not([title*="maximiliane"])'), 'Make admin');
+  await look('A member', click('.member:not([title*="maximiliane"])'), 'Kick');
   const button = (words) => `() => [...document.querySelectorAll('dialog[open] button')].findLast((node) => node.textContent === '${words}').click()`;
   await page.run(click('.member[title*="@tom"]'));
   await look('Blocking someone', button('Block'), 'They aren’t told');
@@ -3045,6 +3052,28 @@ pageTest('voice channels without a microphone: you can listen, and it works as s
   await until(() => his.heard.get(1) > 5, 'the voice');
 });
 
+pageTest('voice channels: whoever leaves while the sound is still starting doesn’t connect any more', async (t) => {
+  const { page } = await atHome(t);
+  await page.run(async () => {
+    const { ask } = await import('/api.mjs');
+    await ask('channel/create', { server: document.querySelector('.server-list li').dataset.key, name: 'Lounge', topic: '', kind: 'voice' });
+    const { addModule } = AudioWorklet.prototype;
+    AudioWorklet.prototype.addModule = async function late(...more) { window.starting = true; await new Promise((resolve) => setTimeout(resolve, 800)); return addModule.apply(this, more); };
+    const { postMessage } = Worker.prototype;
+    window.lines = [];
+    Worker.prototype.postMessage = function send(data, ...more) { if (data?.line) window.lines.push(data.line); return postMessage.call(this, data, ...more); };
+  });
+  await page.click('.channel-item[title="Lounge"]');
+  await page.until(() => window.starting, 'the sound to start');
+  await page.run(() => import('/api.mjs').then(({ ask }) => ask('voice/leave')));
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.deepEqual(await page.run(() => window.lines), []); // and the page has no errors, see atHome()
+  // The next time, it works.
+  await page.click('.channel-item[title="Lounge"]');
+  await inVoice(page);
+  await page.until(() => window.lines.length === 1, 'the line');
+});
+
 // ---- Screens in voice channels ----
 
 const PICTURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -3123,7 +3152,7 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
     const video = node?.querySelector('video');
     return video && node.checkVisibility() ? [video.videoWidth > 0 && !video.paused, node.getBoundingClientRect().width > 400, node.querySelector('.stage-name').textContent] : null;
   });
-  await page.click('Show your screen large');
+  await page.click('.screen-large');
   await until(async () => (await own())?.[0], 'your own picture');
   assert.deepEqual(await own(), [true, true, 'Your screen']);
   assert.equal(await page.run(() => document.querySelectorAll('.screen-card').length), 0);
@@ -3137,6 +3166,10 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
   await page.click('Make it small again');
   await page.see('Nobody is watching yet');
   assert.equal(await own(), null);
+  await page.click('general');
+  await page.click('.voice-people .voice-live'); // and the symbol beside your name, from everywhere
+  await until(async () => (await own())?.[0], 'your own picture');
+  await page.click('Make it small again');
   await page.click('.screen-preview'); // the picture itself works too
   await until(async () => (await own())?.[0], 'your own picture');
   await page.click('Make it small again');
@@ -3154,13 +3187,14 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
     };
   });
   await other.run(() => { window.AudioWorkletNode = class extends AudioWorkletNode { constructor(...all) { super(...all); if (all[1] === 'player') window.player = this; } }; });
-  await other.click('Mira’s screen, join and watch');
+  await other.click('general');
+  await other.click('.voice-people .voice-live[title="Join and watch Mira’s screen"]');
   await inVoice(other);
   await other.until(() => document.querySelector('.screen-stage canvas')?.width > 100, 'the picture');
   await until(async () => await corners(other) === 'red green blue yellow', 'the right colours');
   await page.see('Tom is watching');
   assert.equal(await corners(other), 'red green blue yellow');
-  await page.click('Show your screen large');
+  await page.click('.screen-large');
   await page.until(() => document.querySelector('.stage-count')?.title === 'Watching: Tom', 'the one who watches');
   await page.click('Make it small again');
   // The tone of that window is on the left only, and loud enough.
@@ -3195,6 +3229,31 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
   await until(async () => (await loud())[0] < -60, 'silence');
   await turn(90);
   await until(async () => { const [left] = await loud(); return left > usual - 3 && left < usual + 1; }, 'the sound again');
+  // A right click mutes only the screen, and brings back the volume from before.
+  const rightClick = async (place, label) => {
+    await other.click(place, { right: true });
+    await other.see('Mira’s screen');
+    assert.deepEqual(await other.run(() => [...document.querySelectorAll('#menu button')].map((node) => node.textContent)), [label]);
+    await other.click(label);
+  };
+  await rightClick('#voice-stage .screen-stage canvas', 'Mute');
+  await until(async () => (await loud())[0] < -60, 'silence');
+  assert.deepEqual(await slider(), ['0', '200', '0', '0%']);
+  await other.until(() => document.querySelector('[aria-label="Unmute this screen"]'), 'the crossed out speaker');
+  await rightClick('.voice-people .voice-live', 'Unmute');
+  await until(async () => (await loud())[0] > usual - 3, 'the sound again');
+  assert.equal((await slider())[3], '90%');
+  // The speaker beside the volume does the same, and moving the volume unmutes as well.
+  await other.run(() => { document.querySelector('.screen-stage').dispatchEvent(new Event('pointermove')); });
+  await other.click('Mute this screen');
+  await until(async () => (await loud())[0] < -60, 'silence');
+  await turn(90);
+  await until(async () => (await loud())[0] > usual - 3, 'the sound again');
+  assert.equal((await slider())[3], '90%');
+  // On your own screen, it's the sound that you send.
+  await page.click('.screen-preview', { right: true });
+  await page.see('Stop sending the sound of your PC');
+  await page.key('Escape');
   // Whoever is deafened still hears the screen, unless they've chosen otherwise.
   await other.click('.voice-tools [aria-label="Deafen"]');
   await other.until(() => document.querySelector('.voice-tools [aria-label="Undeafen"]'), 'being deafened');
@@ -3220,7 +3279,7 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
   assert.equal(await corners(other), 'red green blue yellow');
   assert.equal(await isSaved(), false);
   assert.deepEqual(await page.flaws(), []);
-  await page.click('Show your screen large');
+  await page.click('.screen-large');
   await page.until(() => document.querySelector('.stage-bar [title="Also send the sound of your PC"]'), 'the same button on your own screen');
   await page.click('.stage-bar [title="Also send the sound of your PC"]');
   await until(async () => (await loud())[0] > usual - 3, 'the sound of the PC again');
@@ -3237,14 +3296,22 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
   assert.deepEqual(await other.flaws(), []);
 
   // It can be moved, but not out of the window. That's no click, so it stays small.
-  const lies = () => other.run(() => { const { left, top, width, height } = document.querySelector('#screen-float').getBoundingClientRect(); return [left, top, width, height].map(Math.round); });
+  const lies = () => other.run(() => { const style = getComputedStyle(document.querySelector('#screen-float')); return ['left', 'top', 'width', 'height'].map((name) => Math.round(parseFloat(style[name]))); });
+  // What you see follows a moment later.
+  const seen = () => other.run(() => { const { left, top } = document.querySelector('#screen-float').getBoundingClientRect(); return [left, top].map(Math.round); });
+  const rests = () => other.until(() => !document.querySelector('#screen-float').style.translate, 'the end of its way');
   const [left, top, width, height] = await lies();
   assert.deepEqual([left + width, top + height], [1280 - 22, 800 - 104]);
   const mouse = (type, x, y, buttons) => other.command('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
-  const moves = async (x, y, { drop = true } = {}) => {
+  const moves = async (x, y, { drop = true, thrown = false } = {}) => {
+    await rests();
     const [fromX, fromY] = await lies();
     await mouse('mousePressed', fromX + 60, fromY + 50, 1);
-    for (let i = 1; i <= 4; i++) await mouse('mouseMoved', fromX + 60 + x * i / 4, fromY + 50 + y * i / 4, 1);
+    for (let i = 1; i <= 4; i++) {
+      await mouse('mouseMoved', fromX + 60 + x * i / 4, fromY + 50 + y * i / 4, 1);
+      if (thrown) await new Promise((resolve) => setTimeout(resolve, 15)); // as fast as a hand, or the browser makes one movement of it
+    }
+    if (!thrown) await new Promise((resolve) => setTimeout(resolve, 120)); // whoever holds still gets exactly this place
     if (drop) await mouse('mouseReleased', fromX + 60 + x, fromY + 50 + y, 0);
   };
   const saved = async () => (await other.run(() => import('/api.mjs').then((api) => api.ask('voice/settings', {})))).voice.screen.place;
@@ -3253,9 +3320,22 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
   assert.ok((await saved()).x > 0.5);
   await moves(200, 100, { drop: false });
   assert.deepEqual((await lies()).slice(0, 2), [left - 100, top - 100]);
+  assert.equal(await other.run(() => document.querySelector('#screen-float').matches('.moving')), true);
   await other.key('Escape'); // changed their mind
   await mouse('mouseReleased', 700, 500, 0);
   assert.deepEqual((await lies()).slice(0, 2), [left - 300, top - 200]);
+  // Until here, it was simply where the mouse is, as without animations in Windows. With them, what you see follows softly, and it glides on when it's thrown.
+  await other.command('Emulation.setEmulatedMedia', { features: [] });
+  await other.run(() => { const node = document.querySelector('#screen-float'); window.ways = []; const look = () => { const { x } = node.getBoundingClientRect(); if (window.ways.at(-1) !== x) window.ways.push(x); window.looking = requestAnimationFrame(look); }; look(); });
+  await moves(-120, 0, { thrown: true });
+  const [thrown] = await lies();
+  assert.ok(thrown < left - 300 - 120 && thrown >= left - 300 - 120 - 181, `${thrown}, from ${left - 300}`);
+  await rests();
+  assert.deepEqual(await seen(), (await lies()).slice(0, 2));
+  assert.ok(await other.run(() => { cancelAnimationFrame(window.looking); return window.ways.length; }) > 8); // in many small steps
+  await other.command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await moves(50, 0, { thrown: true });
+  assert.deepEqual([await seen(), (await lies())[0]], [(await lies()).slice(0, 2), thrown + 50]);
   await moves(-3000, -3000);
   assert.deepEqual((await lies()).slice(0, 2), [8, 56]);
   assert.deepEqual(await saved(), { x: 0, y: 0 });
@@ -3276,6 +3356,10 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
   await isSmall();
   assert.deepEqual(await lies(), place);
   await other.click('Back to the voice channel');
+  await other.until(() => document.querySelector('#voice-stage .screen-stage')?.checkVisibility(), 'the large picture');
+  await other.click('general');
+  await isSmall();
+  await other.click('.voice-people .voice-live[title="Watch Mira’s screen"]');
   await other.until(() => document.querySelector('#voice-stage .screen-stage')?.checkVisibility(), 'the large picture');
   await other.click('Stop watching');
   await other.see('Watch');
@@ -3311,7 +3395,7 @@ pageTest('sharing a screen: choosing a window, watching it, and stopping', async
   await page.click('Tom’s screen, watch');
   await until(async () => await corners(page) === 'red green blue yellow', 'his picture');
   await until(() => people().some(({ member, watching }) => member === 1 && watching), 'the news that you watch');
-  await page.click('Show your screen large');
+  await page.click('.screen-large');
   await until(async () => (await own())?.[0], 'your own picture');
   await until(() => !people().some(({ member, watching }) => member === 1 && watching), 'the news that you don’t watch any more');
   assert.equal((await page.text(true)).includes('has stopped sharing'), false);
@@ -3656,11 +3740,15 @@ pageTest('sounds in a voice channel: each thing has its own, for you and for the
   await page.click('.voice-tools [aria-label="Stop sharing your screen"]');
   await hears(page, 'unshared');
 
-  // With "do not disturb", you only hear what you do yourself.
+  // "Do not disturb" silences messages, but not what happens where you talk.
   await page.run(async () => { const { ask } = await import('/api.mjs'); await ask('status', { status: 'busy' }); });
   await new Promise((resolve) => setTimeout(resolve, 350));
+  await send(tom, 'Are you there?');
+  await page.until(() => document.querySelector('.channel-item[title="general"] .unread')?.textContent === '1', 'his message');
+  assert.deepEqual(await page.run(() => window.played), []);
   his.close();
   await page.see('You’re the only one here so far.');
+  await hears(page, 'left');
   await page.click('Mute');
   await hears(page, 'muted');
   await page.click('.voice-end');

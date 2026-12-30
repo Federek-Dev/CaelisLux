@@ -199,7 +199,6 @@ pageTest('a server only for calls: made, joined by a card, in nobody’s list, a
   await picture(mira, 'calls-people');
   await mira.click('#server-people .sheet-link', { within: 'Tom' });
   await mira.see('Kick');
-  assert.equal((await mira.text()).includes('Make admin'), false);
   await mira.key('Escape');
   await mira.key('Escape');
   await mira.key('Escape');
@@ -208,6 +207,8 @@ pageTest('a server only for calls: made, joined by a card, in nobody’s list, a
   await tom.see('Mira is calling', { anywhere: true });
   await tom.click('Accept');
   for (const page of [mira, tom]) await page.until(() => document.querySelector('#voice-note')?.classList.contains('call-time'), 'the call');
+  // Both have their line only once they're heard.
+  for (const page of [mira, tom]) await page.until(() => document.querySelectorAll('#voice-cards .voice-card.speaking').length === 2, 'both to be heard');
   await mira.click('Hang up', { within: 'Share your screen' });
   await tom.until(() => document.querySelector('#voice-room').hidden, 'the end');
   // Away, it doesn't bother anyone.

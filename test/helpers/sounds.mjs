@@ -34,7 +34,7 @@ export function makeVoice(seconds, rate = 48_000) {
 }
 
 /** The same numbers every time, between -1 and 1. */
-function makeRandom(seed) {
+export function makeRandom(seed) {
   let state = seed;
   return () => { state = (state * 48_271) % 2_147_483_647; return state / 1_073_741_823.5 - 1; };
 }
